@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "steam-playtime-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Served from a custom domain: the Cache API does not cache on *.workers.dev.
+  "routes": [{ "pattern": "playlog.blueskye.co.uk", "custom_domain": true }],
+  "workers_dev": false,
+
+  // Public pages (/privacy, /docs, /forget) are static assets; everything else reaches the Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "none"
+  },
+
+  // OAuth state (Better Auth) and the error log. Create with:
+  //   npx wrangler d1 create playlog
+  // then paste the returned database_id here.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "playlog",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // One data point per tool call and per upstream call (see Monitoring in the spec).
+  "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "playlog_events" }],
+
+  // Daily roll-up, error-log pruning and threshold checks.
+  "triggers": { "crons": ["17 3 * * *"] },
+
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+
+  // Secrets (never committed), set with `npx wrangler secret put <NAME>`:
+  //   STEAM_API_KEY        Steam Web API key, registered to playlog.blueskye.co.uk
+  //   BETTER_AUTH_SECRET   32+ random bytes, used to sign sessions and state cookies
+}

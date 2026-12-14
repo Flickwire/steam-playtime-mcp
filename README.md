@@ -1,0 +1,76 @@
+# Playlog for Steam
+
+A read-only [MCP](https://modelcontextprotocol.io) connector that gives Claude your own Steam play
+history (what you own, how long you've played each game, and how recently) so it can recommend
+games you'll actually enjoy.
+
+> **Status:** in development (milestone 1 of 7: scaffold). Not yet deployed.
+
+## What it reads
+
+Only the signed-in user's own data, via Steam's official Web API:
+
+| Per game | Source |
+| --- | --- |
+| App ID, name | `IPlayerService/GetOwnedGames` |
+| Total minutes played, minutes in the last 2 weeks | same |
+| Last played date | same |
+
+Plus public store details (genres, categories, release date) for games Claude asks about. Nothing
+else: no friends, achievements, wishlist, inventory or profile details. Your Steam **Game details**
+privacy setting must be Public.
+
+## Tools
+
+| Tool | What it returns |
+| --- | --- |
+| `get_play_summary` | Library shape in one call: most played, recent, recently returned to, tried and dropped, never launched |
+| `list_my_games` | Paged per-game playtime and last-played dates |
+| `get_store_details` | Public store details for up to 10 app IDs |
+
+All tools are read-only and never take a SteamID: the account is always the one that signed in.
+
+## Architecture
+
+One Cloudflare Worker on `playlog.blueskye.co.uk`:
+
+- **OAuth 2.1 server** for Claude: [Better Auth](https://better-auth.com) with its MCP and CIMD
+  plugins, state in **D1**. "Sign in through Steam" (OpenID 2.0) is the upstream identity step, so
+  the only thing learned from Steam at sign-in is the SteamID.
+- **MCP endpoint** at `/mcp`, stateless (MCP 2026-07-28 transport).
+- **Steam client** that trims responses to five fields per game and caches them for 15 minutes.
+- **Monitoring:** Workers Logs, Analytics Engine metrics, and a 90-day `error_log` table in D1.
+
+## Development
+
+Requires Node 22+ and **npm 11** (it enforces the `allowScripts` list in `package.json`).
+
+```sh
+npm install -g npm@11
+npm ci
+cp .dev.vars.example .dev.vars   # fill in your own Steam Web API key
+npm run dev                      # local Worker on http://localhost:8787
+npm run check                    # typecheck + lint + tests
+```
+
+Tests run inside the Workers runtime with
+[`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/).
+After changing `wrangler.jsonc` bindings, run `npm run types` and commit `worker-configuration.d.ts`.
+
+## Deployment
+
+Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. One-time setup:
+
+1. `npx wrangler d1 create playlog`, then put the returned `database_id` in `wrangler.jsonc`.
+2. `npx wrangler secret put STEAM_API_KEY` and `npx wrangler secret put BETTER_AUTH_SECRET`.
+3. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the `production` environment
+   in GitHub.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Skye Brady. If you find it useful, you can
+[sponsor the project](https://github.com/sponsors/Flickwire).
+
+Playlog for Steam is an independent project and is not affiliated with, sponsored or endorsed by
+Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve
+Corporation in the U.S. and/or other countries.

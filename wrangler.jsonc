@@ -35,12 +35,13 @@
   // Daily roll-up, error-log pruning and threshold checks.
   "triggers": { "crons": ["17 3 * * *"] },
 
+  // Set with `npx wrangler secret put <NAME>`; never committed.
+  //   STEAM_API_KEY        Steam Web API key, registered to playlog.blueskye.co.uk
+  //   BETTER_AUTH_SECRET   32+ random bytes, used to sign sessions and state cookies
+  "secrets": { "required": ["STEAM_API_KEY", "BETTER_AUTH_SECRET"] },
+
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
   },
-
-  // Secrets (never committed), set with `npx wrangler secret put <NAME>`:
-  //   STEAM_API_KEY        Steam Web API key, registered to playlog.blueskye.co.uk
-  //   BETTER_AUTH_SECRET   32+ random bytes, used to sign sessions and state cookies
 }

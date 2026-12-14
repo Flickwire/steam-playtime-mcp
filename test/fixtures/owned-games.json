@@ -1,0 +1,58 @@
+{
+  "response": {
+    "game_count": 6,
+    "games": [
+      {
+        "appid": 620,
+        "name": "Portal 2",
+        "playtime_forever": 1520,
+        "img_icon_url": "2e478fc6874d06ae5baf0d147f6f21203291aa02",
+        "has_community_visible_stats": true,
+        "playtime_windows_forever": 1520,
+        "playtime_mac_forever": 0,
+        "playtime_linux_forever": 0,
+        "playtime_deck_forever": 0,
+        "rtime_last_played": 1701388800,
+        "content_descriptorids": [],
+        "playtime_disconnected": 0
+      },
+      {
+        "appid": 1410710,
+        "name": "Democracy 4",
+        "playtime_2weeks": 340,
+        "playtime_forever": 12000,
+        "img_icon_url": "abc",
+        "playtime_windows_forever": 12000,
+        "rtime_last_played": 1765584000,
+        "playtime_disconnected": 30
+      },
+      {
+        "appid": 570,
+        "name": "Dota 2",
+        "playtime_forever": 95,
+        "img_icon_url": "def",
+        "rtime_last_played": 1600000000
+      },
+      {
+        "appid": 1145360,
+        "name": "Hades\u202e\u0007  Battle\tout of Hell\u200b",
+        "playtime_forever": 45,
+        "rtime_last_played": 1640995200
+      },
+      {
+        "appid": 292030,
+        "name": "The Witcher 3: Wild Hunt",
+        "playtime_forever": 0,
+        "rtime_last_played": 0
+      },
+      {
+        "appid": 4000,
+        "playtime_forever": -5
+      },
+      {
+        "name": "No appid"
+      },
+      "not an object"
+    ]
+  }
+}

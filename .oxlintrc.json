@@ -16,7 +16,18 @@
     "typescript/consistent-type-imports": "error",
     "typescript/switch-exhaustiveness-check": "error",
     "eqeqeq": "error",
-    "no-console": ["error", { "allow": ["info", "warn", "error"] }]
+    "no-console": [
+      "error",
+      {
+        "allow": ["info", "warn", "error"]
+      }
+    ],
+    "vitest/expect-expect": [
+      "error",
+      {
+        "assertFunctionNames": ["expect", "expectSteamError"]
+      }
+    ]
   },
   "ignorePatterns": ["worker-configuration.d.ts", "node_modules", ".wrangler"]
 }

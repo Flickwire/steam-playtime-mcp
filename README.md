@@ -196,8 +196,8 @@ There is no admin endpoint, so reviewing adds no attack surface.
 
 Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. One-time setup:
 
-1. `npx wrangler d1 create playlog`, then put the returned `database_id` in `wrangler.jsonc`.
-   The deploy workflow applies `migrations/` before each deploy.
+1. The D1 database `playlog` exists (Western Europe) and its ID is in `wrangler.jsonc`. The deploy
+   workflow applies `migrations/` before each deploy.
 2. `npx wrangler secret put STEAM_API_KEY` and `npx wrangler secret put BETTER_AUTH_SECRET`
    (generate the secret with `openssl rand -base64 32`).
 3. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the `production` environment

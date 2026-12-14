@@ -1,5 +1,12 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import * as entry from "../src/index.ts";
+
+describe("entry module", () => {
+  it("exports only the default handler, because workerd treats every export as an entrypoint", () => {
+    expect(Object.keys(entry)).toEqual(["default"]);
+  });
+});
 
 describe("routing skeleton", () => {
   it("reports health with the current version", async () => {

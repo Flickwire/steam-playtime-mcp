@@ -4,7 +4,7 @@ A read-only [MCP](https://modelcontextprotocol.io) connector that gives Claude y
 history (what you own, how long you've played each game, and how recently) so it can recommend
 games you'll actually enjoy.
 
-> **Status:** in development (milestone 2 of 7: Steam client). Not yet deployed.
+> **Status:** in development (milestone 3 of 7: authorization server). Not yet deployed.
 
 ## What it reads
 
@@ -48,7 +48,8 @@ Requires Node 22.22+ (CI uses Node 26) and **npm 12**.
 ```sh
 npm install -g npm@12
 npm ci
-cp .dev.vars.example .dev.vars   # fill in your own Steam Web API key
+cp .dev.vars.example .dev.vars   # fill in your own Steam Web API key and an auth secret
+npm run db:migrate:local         # create the local D1 schema
 npm run dev                      # local Worker on http://localhost:8787
 npm run check                    # format check + typecheck + lint + tests
 npm run format                   # apply formatting
@@ -67,6 +68,30 @@ install scripts unless the package is listed in `allowScripts` (currently only `
 `workerd`, which download their native binaries).
 
 After changing `wrangler.jsonc` bindings, run `npm run types` and commit `worker-configuration.d.ts`.
+After changing the auth configuration in `src/auth/auth.ts`, run `npm run db:generate` and commit the
+migration. CI fails if either is out of date.
+
+## Sign-in flow
+
+1. Claude calls `/mcp` without a token and is pointed at the authorization server by
+   `/.well-known/oauth-protected-resource`.
+2. `/api/auth/oauth2/authorize` sends a browser with no session to `/api/auth/sign-in/steam`, which
+   stores the request in a signed, single-use, 10-minute cookie and redirects to Steam.
+3. Steam redirects back to `/api/auth/sign-in/steam/callback`. The assertion is checked field by
+   field and confirmed with Steam's `check_authentication`. Only then is a user created (or found)
+   and a one-hour browser session started, with no IP address or user agent stored.
+4. The browser returns to `authorize`, which shows `/consent`. Approving issues a code; Claude
+   exchanges it for a one-hour, audience-bound JWT and a rotating refresh token.
+
+| Token              | Lifetime                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| Access token (JWT) | 1 hour                                                                                            |
+| Refresh token      | Rotating; expires after 30 days unused; reuse outside a 30-second replay window revokes the grant |
+| Whole grant        | 90 days from the Steam sign-in (revoked by the daily cron)                                        |
+| Authorization code | 60 seconds, single use                                                                            |
+
+Tokens and refresh tokens are stored hashed. Users are stored with a random placeholder email; the
+SteamID appears only on the linked account row.
 
 ## Performance
 
@@ -86,12 +111,29 @@ and the fix is Workers Paid. Two optimisations got here: a no-allocation fast pa
 need no cleaning (trimming went from 3.2 ms to 0.6 ms at 5,000 games), and a packed array format
 for cached libraries, about 40% smaller than objects.
 
+### Cold start
+
+Better Auth does its set-up on the first request an isolate serves. On the same 2-core VM:
+
+| Step                                                                          | CPU        |
+| ----------------------------------------------------------------------------- | ---------- |
+| Module start-up (counts against the 1-second start-up limit, not the request) | 80–100 ms  |
+| First auth request on a new isolate                                           | 40–50 ms   |
+| Later auth requests                                                           | under 1 ms |
+
+The first request on a fresh isolate is over the free plan's 10 ms, so on Workers Free it may fail
+with error 1102 and succeed on retry. Cloudflare routes nearly all requests to warm isolates, but this
+is the main argument for Workers Paid at launch. Minifying the bundle halved it to 1.4 MB
+(363 KB gzipped).
+
 ## Deployment
 
 Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. One-time setup:
 
 1. `npx wrangler d1 create playlog`, then put the returned `database_id` in `wrangler.jsonc`.
-2. `npx wrangler secret put STEAM_API_KEY` and `npx wrangler secret put BETTER_AUTH_SECRET`.
+   The deploy workflow applies `migrations/` before each deploy.
+2. `npx wrangler secret put STEAM_API_KEY` and `npx wrangler secret put BETTER_AUTH_SECRET`
+   (generate the secret with `openssl rand -base64 32`).
 3. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the `production` environment
    in GitHub.
 

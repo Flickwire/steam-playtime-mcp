@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Smaller bundle, faster isolate start-up.
+  "minify": true,
 
   // Served from a custom domain: the Cache API does not cache on *.workers.dev.
   "routes": [{ "pattern": "playlog.blueskye.co.uk", "custom_domain": true }],

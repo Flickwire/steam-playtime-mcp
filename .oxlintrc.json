@@ -25,7 +25,7 @@
     "vitest/expect-expect": [
       "error",
       {
-        "assertFunctionNames": ["expect", "expectSteamError"]
+        "assertFunctionNames": ["expect", "expect*"]
       }
     ]
   },

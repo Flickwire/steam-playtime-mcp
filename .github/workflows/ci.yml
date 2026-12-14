@@ -37,6 +37,11 @@ jobs:
           npm run types
           git diff --exit-code worker-configuration.d.ts
 
+      - name: Auth schema migration is up to date
+        run: |
+          npm run db:generate
+          git diff --exit-code migrations
+
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm run lint

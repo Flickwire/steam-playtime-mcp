@@ -7,3 +7,8 @@ dist/
 coverage/
 *.log
 .DS_Store
+
+# Secrets for a one-off `wrangler deploy --secrets-file`; never committed.
+.secrets*.json
+.env
+.env.*

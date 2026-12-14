@@ -1,13 +1,15 @@
 /**
  * Playlog for Steam: entry point.
  *
- * Milestone 3: the OAuth 2.1 authorization server (Better Auth with Steam
- * sign-in), consent page and grant maintenance. The MCP tools arrive in
- * milestone 4 and the public pages in milestone 5.
+ * The OAuth 2.1 authorization server (Better Auth with Steam sign-in), the
+ * consent page, the MCP endpoint and the daily maintenance job. The public
+ * pages arrive in milestone 5.
  */
 import { auth } from "./auth/instance.ts";
 import { pruneAuthData } from "./auth/maintenance.ts";
 import { AUTH_BASE_PATH, VERSION } from "./config.ts";
+import { handleMcp } from "./mcp/endpoint.ts";
+import { runDailyMaintenance } from "./monitoring/rollup.ts";
 import { renderConsent, submitConsent } from "./pages/consent.ts";
 import { renderSignInFailed } from "./pages/sign-in-failed.ts";
 
@@ -21,7 +23,7 @@ const json = (body: unknown, status = 200): Response =>
   });
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/health") {
@@ -29,7 +31,7 @@ export default {
     }
 
     if (pathname === "/mcp") {
-      return json({ error: "not_implemented", message: "The MCP endpoint arrives in milestone 4." }, 501);
+      return handleMcp(request, env, ctx, auth);
     }
 
     if (pathname.startsWith(`${AUTH_BASE_PATH}/`) || pathname.startsWith("/.well-known/oauth-")) {
@@ -52,9 +54,9 @@ export default {
     return asset.status === 404 ? json({ error: "not_found" }, 404) : asset;
   },
 
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
     const pruned = await pruneAuthData(env.DB);
     console.info(JSON.stringify({ event: "auth_maintenance", ...pruned }));
-    // Milestone 4 adds: Analytics Engine roll-up, error_log pruning, alert threshold checks.
+    await runDailyMaintenance(env, new Date(controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env>;

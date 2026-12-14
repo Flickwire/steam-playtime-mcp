@@ -14,6 +14,8 @@ export interface AuthDependencies {
   database: D1Database | DatabaseSync;
   /** Outbound fetch for Steam OpenID verification and client metadata documents. */
   fetch?: typeof fetch;
+  /** Told how each Steam sign-in ended, for metrics. */
+  observeSignIn?: (outcome: string) => void;
 }
 
 const CLIENT_METADATA_TIMEOUT_MS = 5_000;
@@ -69,7 +71,9 @@ export function authOptions(deps: AuthDependencies) {
               : AbortSignal.timeout(CLIENT_METADATA_TIMEOUT_MS),
           }),
       }),
-      steamSignIn({ fetch: outbound }),
+      steamSignIn(
+        deps.observeSignIn ? { fetch: outbound, observe: deps.observeSignIn } : { fetch: outbound },
+      ),
     ],
   } satisfies BetterAuthOptions;
 }

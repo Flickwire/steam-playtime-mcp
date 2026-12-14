@@ -16,6 +16,11 @@ updates:
         patterns: ["oxlint", "oxlint-*", "oxfmt"]
       test:
         patterns: ["vitest", "@vitest/*"]
+      # Server and client (tests only) move together.
+      mcp:
+        patterns: ["@modelcontextprotocol/*"]
+      better-auth:
+        patterns: ["better-auth", "@better-auth/*"]
 
   - package-ecosystem: github-actions
     directory: /

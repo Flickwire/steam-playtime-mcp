@@ -16,9 +16,9 @@ describe("routing skeleton", () => {
     expect(await response.json()).toEqual({ status: "ok", version: "0.1.0" });
   });
 
-  it("marks the MCP endpoint as not yet implemented", async () => {
+  it("requires a token at the MCP endpoint", async () => {
     const response = await exports.default.fetch("https://playlog.blueskye.co.uk/mcp", { method: "POST" });
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(401);
   });
 
   it("returns 404 for unknown paths", async () => {

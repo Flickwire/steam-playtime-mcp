@@ -1,5 +1,26 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
+import { Telemetry } from "../monitoring/telemetry.ts";
 import { createAuth } from "./auth.ts";
+
+/** Records how a Steam sign-in ended: a metric for every attempt, an error-log row for failures. */
+function observeSignIn(outcome: string): void {
+  const telemetry = new Telemetry({
+    requestId: crypto.randomUUID(),
+    grant: null,
+    metrics: env.METRICS,
+    db: env.DB,
+    waitUntil,
+  });
+  if (outcome === "ok") telemetry.signIn("ok");
+  else
+    telemetry.failure({
+      kind: "sign_in",
+      name: "steam_openid",
+      code: outcome,
+      status: null,
+      message: `steam sign-in ${outcome}`,
+    });
+}
 
 /**
  * One auth instance per isolate, built while the isolate starts so that the
@@ -12,4 +33,4 @@ import { createAuth } from "./auth.ts";
  * The `env` passed to handlers is a different object, so the instance is
  * module-level rather than cached per `env`.
  */
-export const auth = createAuth({ secret: env.BETTER_AUTH_SECRET, database: env.DB });
+export const auth = createAuth({ secret: env.BETTER_AUTH_SECRET, database: env.DB, observeSignIn });

@@ -34,12 +34,24 @@
   // One data point per tool call and per upstream call (see Monitoring in the spec).
   "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "playlog_events" }],
 
+  // Per-grant limit on MCP tool calls (see the threat model in the spec).
+  "ratelimits": [
+    { "name": "GRANT_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+  ],
+
   // Daily roll-up, error-log pruning and threshold checks.
   "triggers": { "crons": ["17 3 * * *"] },
+
+  // The daily roll-up reads Analytics Engine through Cloudflare's SQL API when both of these
+  // are set; otherwise it summarises D1's error_log only.
+  //   ANALYTICS_ACCOUNT_ID  (var)     the Cloudflare account ID
+  //   ANALYTICS_API_TOKEN   (secret)  an API token with "Account Analytics: Read"
+  "vars": { "ANALYTICS_ACCOUNT_ID": "" },
 
   // Set with `npx wrangler secret put <NAME>`; never committed.
   //   STEAM_API_KEY        Steam Web API key, registered to playlog.blueskye.co.uk
   //   BETTER_AUTH_SECRET   32+ random bytes, used to sign sessions and state cookies
+  //   ANALYTICS_API_TOKEN  optional, see "vars" above
   "secrets": { "required": ["STEAM_API_KEY", "BETTER_AUTH_SECRET"] },
 
   "observability": {

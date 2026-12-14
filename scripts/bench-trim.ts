@@ -1,13 +1,13 @@
 /**
  * Measures the CPU cost of handling a GetOwnedGames response of various sizes:
- * JSON.parse of the raw body, trimming to five fields, sorting (as the summary
- * tool will) and serialising the packed result for the cache. A cache hit costs
- * only the "hit" column: parse and unpack of the packed form.
+ * JSON.parse of the raw body, trimming to five fields, sorting (as the tools do)
+ * and serialising the result for the cache. A cache hit costs only the "hit"
+ * column: parse and check of the cached form.
  *
  * Workers freeze timers inside a request, so this runs on Node's V8 as a proxy
  * for workerd's. Run with: node scripts/bench-trim.ts
  */
-import { packLibrary, trimOwnedGames, unpackLibrary } from "../src/steam/owned.ts";
+import { LAST_PLAYED, MINUTES_TOTAL, readCachedLibrary, trimOwnedGames } from "../src/steam/owned.ts";
 
 const SIZES = [500, 2_000, 5_000, 20_000];
 const RUNS = 40;
@@ -35,16 +35,16 @@ function fakeBody(size: number): string {
 function measure(body: string): number {
   const start = performance.now();
   const library = trimOwnedGames(JSON.parse(body), Date.now());
-  const recent = library.games.toSorted((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0));
-  const most = library.games.toSorted((a, b) => b.minutesTotal - a.minutesTotal);
-  const cached = JSON.stringify(packLibrary(library));
+  const recent = library.games.toSorted((a, b) => b[LAST_PLAYED] - a[LAST_PLAYED]);
+  const most = library.games.toSorted((a, b) => b[MINUTES_TOTAL] - a[MINUTES_TOTAL]);
+  const cached = JSON.stringify(library);
   if (recent.length !== most.length || cached.length === 0) throw new Error("unreachable");
   return performance.now() - start;
 }
 
 function measureHit(packed: string): number {
   const start = performance.now();
-  const library = unpackLibrary(JSON.parse(packed));
+  const library = readCachedLibrary(JSON.parse(packed));
   if (!library) throw new Error("unreachable");
   return performance.now() - start;
 }
@@ -60,7 +60,7 @@ for (const size of SIZES) {
   const times = Array.from({ length: RUNS }, () => measure(body)).toSorted((a, b) => a - b);
   const median = percentile(times, 50);
   const p95 = percentile(times, 95);
-  const packed = JSON.stringify(packLibrary(trimOwnedGames(JSON.parse(body), Date.now())));
+  const packed = JSON.stringify(trimOwnedGames(JSON.parse(body), Date.now()));
   const hits = Array.from({ length: RUNS }, () => measureHit(packed)).toSorted((a, b) => a - b);
   console.info(
     [

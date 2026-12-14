@@ -9,7 +9,7 @@ import {
 import type { Upstream, UpstreamObserver } from "./errors.ts";
 import { SteamError } from "./errors.ts";
 import type { OwnedLibrary } from "./owned.ts";
-import { packLibrary, trimOwnedGames, unpackLibrary } from "./owned.ts";
+import { readCachedLibrary, trimOwnedGames } from "./owned.ts";
 import type { StoreDetails, StoreResult } from "./store.ts";
 import { MAX_STORE_APPIDS, trimAppDetails } from "./store.ts";
 
@@ -56,7 +56,7 @@ export class SteamClient {
 
     const key = await ownedKey(steamId);
     const started = this.#now();
-    const cached = unpackLibrary(await this.#cache.get<unknown>(key));
+    const cached = readCachedLibrary(await this.#cache.get<unknown>(key));
     if (cached) {
       this.#observe({
         upstream: "steam_api",
@@ -78,7 +78,7 @@ export class SteamClient {
     }).toString();
 
     const library = await this.#call("steam_api", url, (body) => trimOwnedGames(body, this.#now()));
-    this.#waitUntil(this.#cache.put(key, packLibrary(library), OWNED_TTL_SECONDS));
+    this.#waitUntil(this.#cache.put(key, library, OWNED_TTL_SECONDS));
     return library;
   }
 

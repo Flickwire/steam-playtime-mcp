@@ -25,6 +25,8 @@ const SIGN_IN_FAILED_PATH = "/sign-in-failed";
 export interface SteamSignInOptions {
   /** Used for the check_authentication call to Steam. */
   fetch?: typeof fetch;
+  /** Told how each sign-in attempt ended: "ok" or the failure reason. For metrics only. */
+  observe?: (outcome: string) => void;
 }
 
 interface SignInState {
@@ -97,7 +99,10 @@ export const steamSignIn = (options: SteamSignInOptions = {}) =>
         { method: "GET", query: passthroughQuery },
         async (ctx) => {
           const origin = new URL(ctx.context.baseURL).origin;
-          const failed = (reason: string) => ctx.redirect(`${origin}${SIGN_IN_FAILED_PATH}?reason=${reason}`);
+          const failed = (reason: string) => {
+            options.observe?.(reason);
+            return ctx.redirect(`${origin}${SIGN_IN_FAILED_PATH}?reason=${reason}`);
+          };
           if (!ctx.request) throw failed("invalid_request");
 
           const query = toAuthorizeQuery(new URL(ctx.request.url).searchParams);
@@ -122,7 +127,10 @@ export const steamSignIn = (options: SteamSignInOptions = {}) =>
         { method: "GET", query: passthroughQuery },
         async (ctx) => {
           const origin = new URL(ctx.context.baseURL).origin;
-          const failed = (reason: string) => ctx.redirect(`${origin}${SIGN_IN_FAILED_PATH}?reason=${reason}`);
+          const failed = (reason: string) => {
+            options.observe?.(reason);
+            return ctx.redirect(`${origin}${SIGN_IN_FAILED_PATH}?reason=${reason}`);
+          };
           if (!ctx.request) throw failed("invalid_request");
 
           const cookie = ctx.context.createAuthCookie(STATE_COOKIE);
@@ -147,10 +155,7 @@ export const steamSignIn = (options: SteamSignInOptions = {}) =>
               options.fetch,
             );
           } catch (error) {
-            if (error instanceof SteamSignInError) {
-              ctx.context.logger.warn(`steam sign-in failed: ${error.code}`);
-              throw failed(error.code);
-            }
+            if (error instanceof SteamSignInError) throw failed(error.code);
             throw error;
           }
 
@@ -183,6 +188,7 @@ export const steamSignIn = (options: SteamSignInOptions = {}) =>
             userAgent: "",
           });
           await setSessionCookie(ctx, { session, user });
+          options.observe?.("ok");
 
           throw ctx.redirect(`${ctx.context.baseURL}/oauth2/authorize?${state.q}`);
         },

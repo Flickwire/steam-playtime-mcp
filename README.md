@@ -4,7 +4,7 @@ A read-only [MCP](https://modelcontextprotocol.io) connector that gives Claude y
 history (what you own, how long you've played each game, and how recently) so it can recommend
 games you'll actually enjoy.
 
-> **Status:** in development (milestone 3 of 7: authorization server). Not yet deployed.
+> **Status:** in development (milestone 4 of 7: MCP server). Not yet deployed.
 
 ## What it reads
 
@@ -22,13 +22,24 @@ privacy setting must be Public.
 
 ## Tools
 
-| Tool                | What it returns                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `get_play_summary`  | Library shape in one call: most played, recent, recently returned to, tried and dropped, never launched |
-| `list_my_games`     | Paged per-game playtime and last-played dates                                                           |
-| `get_store_details` | Public store details for up to 10 app IDs                                                               |
+| Tool                | What it returns                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `get_play_summary`  | Library shape in one call: counts, hours, and up to 15 games each for five lists (below)                         |
+| `list_my_games`     | Per-game hours and last-played dates; sort by recent, most or least played, or name; filter; 1–200 rows per page |
+| `get_store_details` | Public store details (genres, categories, release date, description) for 1–10 app IDs                            |
 
-All tools are read-only and never take a SteamID: the account is always the one that signed in.
+The summary's lists:
+
+- **most_played**: by lifetime hours.
+- **played_last_2_weeks**: by hours in the last two weeks.
+- **returned_to**: played in the last two weeks, with at least 75% of its hours (and at least 2) from
+  before then. Steam keeps no session history, so this is the closest signal to "came back to it".
+- **tried_and_dropped**: under 2 hours in total and not played for 180 days.
+- **never_launched**: newest app IDs first (Steam gives no purchase date).
+
+All tools are read-only (`readOnlyHint`, `idempotentHint`, `openWorldHint`) and never take a SteamID:
+the account is always the one that signed in. Each grant is limited to 30 tool calls a minute.
+Failures come back as a short message Claude can pass on, such as how to make game details public.
 
 ## Architecture
 
@@ -37,7 +48,9 @@ One Cloudflare Worker on `playlog.blueskye.co.uk`:
 - **OAuth 2.1 server** for Claude: [Better Auth](https://better-auth.com) with its MCP and CIMD
   plugins, state in **D1**. "Sign in through Steam" (OpenID 2.0) is the upstream identity step, so
   the only thing learned from Steam at sign-in is the SteamID.
-- **MCP endpoint** at `/mcp`, stateless (MCP 2026-07-28 transport).
+- **MCP endpoint** at `/mcp`: the official TypeScript SDK's stateless handler, serving the 2026-07-28
+  protocol and 2025-era clients through its stateless fallback. A fresh server per request, after
+  an Origin check and bearer-token verification (signature, issuer, audience, expiry, scope).
 - **Steam client** that trims responses to five fields per game and caches them for 15 minutes.
 - **Monitoring:** Workers Logs, Analytics Engine metrics, and a 90-day `error_log` table in D1.
 
@@ -95,21 +108,33 @@ SteamID appears only on the linked account row.
 
 ## Performance
 
-Workers Free allows 10 ms of CPU per request. `npm run bench` measures handling a `GetOwnedGames`
-response (parse, trim, sort, pack for the cache). Results on a 2-core cloud VM with Node 22:
+Workers Free allows 10 ms of CPU per request. Measured on a 2-core cloud VM with Node 22.
+
+`npm run bench` measures handling a `GetOwnedGames` response (parse, trim, sort, serialise for the
+cache) and reading it back from the cache:
 
 | Games in library | Raw response | Cache miss (median / p95) | Cache hit (median) |
 | ---------------- | ------------ | ------------------------- | ------------------ |
-| 500              | 179 KB       | 0.4 / 0.8 ms              | 0.1 ms             |
-| 2,000            | 718 KB       | 1.8 / 2.2 ms              | 0.3 ms             |
-| 5,000            | 1.8 MB       | 5.0 / 6.5 ms              | 0.8 ms             |
-| 20,000           | 7.2 MB       | 25.5 / 32.6 ms            | 4.7 ms             |
+| 500              | 179 KB       | 0.5 / 4.6 ms              | 0.1 ms             |
+| 2,000            | 718 KB       | 2.0 / 5.4 ms              | 0.3 ms             |
+| 5,000            | 1.8 MB       | 4.5 / 6.8 ms              | 0.6 ms             |
+| 20,000           | 7.2 MB       | 20.1 / 27.1 ms            | 2.5 ms             |
 
-Libraries up to about 5,000 games fit the free plan with headroom. Much larger ones can exceed it on
-a cache miss, where `JSON.parse` of Steam's response dominates. That shows up as a CPU-limit alert,
-and the fix is Workers Paid. Two optimisations got here: a no-allocation fast path for names that
-need no cleaning (trimming went from 3.2 ms to 0.6 ms at 5,000 games), and a packed array format
-for cached libraries, about 40% smaller than objects.
+`npm run bench:mcp` measures one MCP request with the library already cached: a fresh server and
+handler, the JSON-RPC exchange and the tool's work.
+
+| Request                      | 500 games | 5,000 games | 20,000 games |
+| ---------------------------- | --------- | ----------- | ------------ |
+| `tools/list`                 | 0.6 ms    | 0.5 ms      | 0.4 ms       |
+| `get_play_summary`           | 0.5 ms    | 0.6 ms      | 1.1 ms       |
+| `list_my_games`, 50 rows A–Z | 0.7 ms    | 1.6 ms      | 5.0 ms       |
+
+So a typical tool call on a 5,000-game library costs about 2 ms of CPU with the cache warm, plus
+token verification. Libraries much past 5,000 games can exceed the free plan on a cache miss, where
+`JSON.parse` of Steam's response dominates; that shows up as a CPU-limit alert, and the fix is
+Workers Paid. What got here: a no-allocation fast path for names that need no cleaning, trimming
+straight into the cached form (one array per game, about 40% smaller than objects, and checked on a
+cache hit without copying), and single-pass top-15 selection for the summary instead of sorting.
 
 ### Cold start
 
@@ -127,8 +152,36 @@ the first request. On the same 2-core VM (start-up split estimated from a per-st
 
 The first request on a fresh isolate is still over the free plan's 10 ms, so on Workers Free it may fail
 with error 1102 and succeed on retry. Cloudflare routes nearly all requests to warm isolates, but this
-is the main argument for Workers Paid at launch. Minifying the bundle halved it to 1.4 MB
-(363 KB gzipped).
+is the main argument for Workers Paid at launch. The minified bundle is 1.7 MB (433 KB gzipped)
+with the MCP SDK.
+
+## Monitoring
+
+Every tool call and every call to Steam leaves a record, and none of it holds SteamIDs, game names,
+tokens or the API key:
+
+- **Workers Logs** (7 days): one JSON line per tool call, Steam call and sign-in, with a request ID
+  and a 12-character hash of the grant. Failures are logged with `console.error`, so Cloudflare's
+  error grouping and alerts see them.
+- **Analytics Engine** (`playlog_events`): one data point per event, with kind, name, outcome,
+  latency, HTTP status and cache hit.
+- **D1 `error_log`** (90 days, at most 1,000 rows a day): every failed tool call, Steam call and
+  sign-in, with IDs and URLs scrubbed from the message.
+- **Daily job** (03:17 UTC): prunes old rows, writes yesterday's counts to `daily_summary`, and logs an
+  `alert` line for each threshold crossed (rejected API key, Steam failures over 5%, store throttling
+  over 5%, sign-in failures over 10%, over 70,000 calls a day, or a full error log). It reads
+  Analytics Engine when `ANALYTICS_ACCOUNT_ID` and `ANALYTICS_API_TOKEN` are set, and otherwise
+  summarises `error_log` alone.
+
+Review errors with:
+
+```sh
+npx wrangler d1 execute playlog --remote --command \
+  "SELECT at, kind, name, code, status, message FROM error_log ORDER BY id DESC LIMIT 50"
+npx wrangler d1 execute playlog --remote --command "SELECT * FROM daily_summary ORDER BY day DESC LIMIT 7"
+```
+
+There is no admin endpoint, so reviewing adds no attack surface.
 
 ## Deployment
 
@@ -140,6 +193,10 @@ Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. One-t
    (generate the secret with `openssl rand -base64 32`).
 3. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the `production` environment
    in GitHub.
+4. Optional, for the daily roll-up: set `ANALYTICS_ACCOUNT_ID` in `wrangler.jsonc` and
+   `npx wrangler secret put ANALYTICS_API_TOKEN` (an API token with Account Analytics: Read).
+5. In the Cloudflare dashboard, turn on alerts for this Worker's errors (which include the daily
+   job's `alert` lines) and for CPU-limit exceeded.
 
 ## Licence
 

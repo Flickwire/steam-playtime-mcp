@@ -1,185 +1,32 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pruneAuthData } from "../../src/auth/maintenance.ts";
-import { STEAM_OPENID_ENDPOINT } from "../../src/auth/steam-openid.ts";
 import { MCP_RESOURCE, PUBLIC_ORIGIN } from "../../src/config.ts";
+import {
+  Browser,
+  REDIRECT_URI,
+  STEAM_ID,
+  authorizeUrl,
+  countAccounts,
+  decodeJwtPayload,
+  fakeOAuthPeers,
+  location,
+  peers,
+  pkce,
+  signInThroughSteam,
+  steamAnswer,
+  tokenRequest,
+} from "../support/oauth.ts";
 
-/**
- * The whole sign-in and token flow, as Claude and a browser would drive it,
- * with Steam and the client's metadata document faked at the fetch boundary.
- */
-
-const REDIRECT_URI = "https://client.example/oauth/callback";
-// D1 persists across the tests in this file, and consent is remembered per client,
-// so each test uses its own client.
-let CLIENT_ID = "";
-const STEAM_ID = "76561197960287930";
-const BROWSER = { accept: "text/html", "sec-fetch-mode": "navigate" };
-
-let steamConfirms = true;
-const realFetch = globalThis.fetch;
+/** The whole sign-in and token flow, as Claude and a browser would drive it. */
 
 beforeEach(() => {
-  steamConfirms = true;
-  CLIENT_ID = `https://client.example/oauth/${crypto.randomUUID()}.json`;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    if (url.href === CLIENT_ID) {
-      return Response.json({
-        client_id: CLIENT_ID,
-        client_name: "Example MCP client",
-        redirect_uris: [REDIRECT_URI],
-        grant_types: ["authorization_code", "refresh_token"],
-        response_types: ["code"],
-        token_endpoint_auth_method: "none",
-      });
-    }
-    if (url.href === STEAM_OPENID_ENDPOINT && init?.method === "POST") {
-      return new Response(`ns:http://specs.openid.net/auth/2.0\nis_valid:${steamConfirms}\n`);
-    }
-    return realFetch(input, init);
-  });
+  fakeOAuthPeers();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-/** Minimal cookie jar: enough for one browser on one origin. */
-class Browser {
-  readonly cookies = new Map<string, string>();
-
-  async get(url: string, headers: Record<string, string> = BROWSER): Promise<Response> {
-    return this.#send(url, { headers });
-  }
-
-  async post(url: string, body: URLSearchParams, origin = PUBLIC_ORIGIN): Promise<Response> {
-    return this.#send(url, {
-      method: "POST",
-      body,
-      headers: { ...BROWSER, origin, "content-type": "application/x-www-form-urlencoded" },
-    });
-  }
-
-  async #send(url: string, init: RequestInit): Promise<Response> {
-    const headers = new Headers(init.headers);
-    if (this.cookies.size > 0) {
-      headers.set("cookie", [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; "));
-    }
-    const response = await exports.default.fetch(new Request(url, { ...init, headers, redirect: "manual" }));
-    for (const cookie of response.headers.getSetCookie()) {
-      const [pair = "", ...attributes] = cookie.split(";");
-      const separator = pair.indexOf("=");
-      const name = pair.slice(0, separator).trim();
-      const value = pair.slice(separator + 1).trim();
-      const expired = attributes.some((attribute) => /max-age=0/i.test(attribute.trim()));
-      if (expired || value === "") this.cookies.delete(name);
-      else this.cookies.set(name, value);
-    }
-    return response;
-  }
-}
-
-function location(response: Response): URL {
-  const value = response.headers.get("location");
-  if (!value) throw new Error(`expected a redirect, got ${response.status}`);
-  return new URL(value, PUBLIC_ORIGIN);
-}
-
-function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
-async function pkce(): Promise<{ verifier: string; challenge: string }> {
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return { verifier, challenge: base64url(new Uint8Array(digest)) };
-}
-
-function authorizeUrl(challenge: string): string {
-  const url = new URL(`${PUBLIC_ORIGIN}/api/auth/oauth2/authorize`);
-  url.search = new URLSearchParams({
-    response_type: "code",
-    client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
-    scope: "offline_access playlog:read",
-    state: "client-state-123",
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    resource: MCP_RESOURCE,
-  }).toString();
-  return url.toString();
-}
-
-/** What Steam would redirect back with after the user signs in. */
-function steamAnswer(steamRedirect: URL): string {
-  const returnTo = steamRedirect.searchParams.get("openid.return_to") ?? "";
-  const answer = new URL(returnTo);
-  const identity = `https://steamcommunity.com/openid/id/${STEAM_ID}`;
-  for (const [key, value] of Object.entries({
-    "openid.ns": "http://specs.openid.net/auth/2.0",
-    "openid.mode": "id_res",
-    "openid.op_endpoint": STEAM_OPENID_ENDPOINT,
-    "openid.claimed_id": identity,
-    "openid.identity": identity,
-    "openid.return_to": returnTo,
-    "openid.response_nonce": `${new Date().toISOString().slice(0, 19)}Zabc`,
-    "openid.assoc_handle": "1234567890",
-    "openid.signed": "signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle",
-    "openid.sig": "c2lnbmF0dXJl",
-  })) {
-    answer.searchParams.set(key, value);
-  }
-  return answer.toString();
-}
-
-/** Drives a browser from the authorize request to the consent page; returns that page's URL. */
-async function signInThroughSteam(browser: Browser, challenge: string): Promise<URL> {
-  const toLogin = await browser.get(authorizeUrl(challenge));
-  expect(toLogin.status).toBe(302);
-  const loginPage = location(toLogin);
-  expect(loginPage.pathname).toBe("/api/auth/sign-in/steam");
-
-  const toSteam = await browser.get(loginPage.toString());
-  expect(toSteam.status).toBe(302);
-  const steamRedirect = location(toSteam);
-  expect(`${steamRedirect.origin}${steamRedirect.pathname}`).toBe(STEAM_OPENID_ENDPOINT);
-  expect(steamRedirect.searchParams.get("openid.realm")).toBe(PUBLIC_ORIGIN);
-
-  const back = await browser.get(steamAnswer(steamRedirect));
-  expect(back.status).toBe(302);
-  const resume = location(back);
-  expect(resume.pathname).toBe("/api/auth/oauth2/authorize");
-
-  const toConsent = await browser.get(resume.toString());
-  expect(toConsent.status).toBe(302);
-  return location(toConsent);
-}
-
-async function countAccounts(): Promise<number | undefined> {
-  return (await env.DB.prepare(`SELECT COUNT(*) AS count FROM "account"`).first<{ count: number }>())?.count;
-}
-
-async function decodeJwtPayload(token: string): Promise<Record<string, unknown>> {
-  const [, encoded = ""] = token.split(".");
-  const json = atob(encoded.replaceAll("-", "+").replaceAll("_", "/"));
-  const payload: unknown = JSON.parse(json);
-  if (typeof payload !== "object" || payload === null) throw new Error("JWT payload is not an object");
-  return Object.fromEntries(Object.entries(payload));
-}
-
-async function tokenRequest(body: Record<string, string>): Promise<Response> {
-  return exports.default.fetch(
-    new Request(`${PUBLIC_ORIGIN}/api/auth/oauth2/token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-      body: new URLSearchParams(body),
-    }),
-  );
-}
 
 describe("discovery", () => {
   it("publishes protected-resource metadata pointing at this authorization server", async () => {
@@ -232,7 +79,7 @@ describe("sign-in, consent and tokens", () => {
       grant_type: "authorization_code",
       code: code ?? "",
       redirect_uri: REDIRECT_URI,
-      client_id: CLIENT_ID,
+      client_id: peers.clientId,
       code_verifier: verifier,
       resource: MCP_RESOURCE,
     });
@@ -253,7 +100,7 @@ describe("sign-in, consent and tokens", () => {
     const refreshed = await tokenRequest({
       grant_type: "refresh_token",
       refresh_token: String(tokens.refresh_token),
-      client_id: CLIENT_ID,
+      client_id: peers.clientId,
       resource: MCP_RESOURCE,
     });
     expect(refreshed.status).toBe(200);
@@ -313,7 +160,7 @@ describe("sign-in, consent and tokens", () => {
 
 describe("sign-in failures", () => {
   it("rejects a Steam answer that Steam does not confirm, without creating a user", async () => {
-    steamConfirms = false;
+    peers.steamConfirms = false;
     const before = await countAccounts();
     const browser = new Browser();
     const loginPage = location(await browser.get(authorizeUrl((await pkce()).challenge)));
@@ -386,7 +233,7 @@ describe("grant maintenance", () => {
         grant_type: "authorization_code",
         code,
         redirect_uri: REDIRECT_URI,
-        client_id: CLIENT_ID,
+        client_id: peers.clientId,
         code_verifier: verifier,
         resource: MCP_RESOURCE,
       })
@@ -395,7 +242,7 @@ describe("grant maintenance", () => {
     const stored = await env.DB.prepare(
       `SELECT "authTime", "createdAt" FROM "oauthRefreshToken" WHERE "clientId" = ?`,
     )
-      .bind(CLIENT_ID)
+      .bind(peers.clientId)
       .first<{
         authTime: string | null;
         createdAt: string;
@@ -411,7 +258,7 @@ describe("grant maintenance", () => {
     const refresh = await tokenRequest({
       grant_type: "refresh_token",
       refresh_token: tokens.refresh_token ?? "",
-      client_id: CLIENT_ID,
+      client_id: peers.clientId,
       resource: MCP_RESOURCE,
     });
     expect(refresh.status).toBe(400);

@@ -17,7 +17,13 @@ const BROWSER = { accept: "text/html", "sec-fetch-mode": "navigate" };
  * tests in a file and consent is remembered per client, so each test gets its
  * own client from {@link fakeOAuthPeers}.
  */
-export const peers = { clientId: "", steamConfirms: true };
+export const peers: {
+  clientId: string;
+  redirectUri: string;
+  steamConfirms: boolean;
+  /** Replaces the default client metadata document, e.g. with Claude's real one. */
+  document?: Record<string, unknown> | undefined;
+} = { clientId: "", redirectUri: "", steamConfirms: true };
 
 type FetchArgs = Parameters<typeof fetch>;
 
@@ -31,10 +37,13 @@ const newClientId = (): string => `https://client.example/oauth/${crypto.randomU
 export function fakeOAuthPeers(other?: (url: URL, init: FetchArgs[1]) => Response | undefined): void {
   peers.steamConfirms = true;
   peers.clientId = newClientId();
+  peers.redirectUri = REDIRECT_URI;
+  peers.document = undefined;
   const realFetch = globalThis.fetch;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.href === peers.clientId) {
+      if (peers.document) return Response.json(peers.document);
       return Response.json({
         client_id: peers.clientId,
         client_name: "Example MCP client",
@@ -110,7 +119,7 @@ export function authorizeUrl(challenge: string): string {
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: peers.clientId,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: peers.redirectUri,
     scope: "offline_access playlog:read",
     state: "client-state-123",
     code_challenge: challenge,
@@ -201,7 +210,7 @@ export async function issueTokens(): Promise<{ access_token: string; refresh_tok
   const response = await tokenRequest({
     grant_type: "authorization_code",
     code,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: peers.redirectUri,
     client_id: peers.clientId,
     code_verifier: verifier,
     resource: MCP_RESOURCE,

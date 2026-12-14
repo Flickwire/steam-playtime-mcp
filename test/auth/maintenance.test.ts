@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pruneAuthData } from "../../src/auth/maintenance.ts";
-import { fakeOAuthPeers, issueTokens } from "../support/oauth.ts";
+import { STEAM_ID, fakeOAuthPeers, issueTokens } from "../support/oauth.ts";
 
 beforeEach(() => {
   fakeOAuthPeers();
@@ -11,8 +11,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const users = async (): Promise<number> =>
-  (await env.DB.prepare(`SELECT COUNT(*) AS n FROM "user"`).first<{ n: number }>())?.n ?? 0;
+// Files share D1, so these tests look at the test user's own rows, never table-wide counts.
+const testUserExists = async (): Promise<boolean> =>
+  (await env.DB.prepare(`SELECT 1 FROM "account" WHERE "accountId" = ?1`).bind(STEAM_ID).first()) !== null;
 
 const inTwoDays = (): Date => new Date(Date.now() + 2 * 86_400_000);
 
@@ -24,10 +25,8 @@ const revokeAll = async (): Promise<void> => {
 describe("pruneAuthData", () => {
   it("keeps a user whose grant is still live", async () => {
     await issueTokens();
-    const before = await users();
-    const result = await pruneAuthData(env.DB, inTwoDays());
-    expect(result.usersDeleted).toBe(0);
-    expect(await users()).toBe(before);
+    await pruneAuthData(env.DB, inTwoDays());
+    expect(await testUserExists()).toBe(true);
   });
 
   it("deletes a user, with every linked row, once their grant is revoked", async () => {
@@ -35,7 +34,8 @@ describe("pruneAuthData", () => {
     await revokeAll();
 
     const result = await pruneAuthData(env.DB, inTwoDays());
-    expect(result.usersDeleted).toBe(1);
+    expect(result.usersDeleted).toBeGreaterThanOrEqual(1);
+    expect(await testUserExists()).toBe(false);
 
     const leftovers = await env.DB.batch(
       ["account", "session", "oauthRefreshToken", "oauthAccessToken", "oauthConsent"].map((table) =>
@@ -50,7 +50,7 @@ describe("pruneAuthData", () => {
   it("gives a brand-new user a day before treating them as orphaned", async () => {
     await issueTokens();
     await revokeAll();
-    const result = await pruneAuthData(env.DB, new Date(Date.now() + 2 * 60 * 60 * 1000));
-    expect(result.usersDeleted).toBe(0);
+    await pruneAuthData(env.DB, new Date(Date.now() + 2 * 60 * 60 * 1000));
+    expect(await testUserExists()).toBe(true);
   });
 });

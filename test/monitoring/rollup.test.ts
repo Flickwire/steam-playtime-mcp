@@ -92,8 +92,11 @@ describe("runDailyMaintenance", () => {
       source: "error_log",
       counts: { "upstream/steam_api/key_rejected": 1 },
       alerts: ["steam_key_rejected"],
-      pruned: 1,
     });
+    // Other test files may have left old rows too, so check this one is gone rather than counting.
+    expect(report.pruned).toBeGreaterThanOrEqual(1);
+    const old = await env.DB.prepare(`SELECT COUNT(*) AS n FROM error_log WHERE request_id = 'old'`).first();
+    expect(old).toEqual({ n: 0 });
     const row = await env.DB.prepare(`SELECT * FROM daily_summary WHERE day = '2026-12-13'`).first();
     expect(row).toMatchObject({ source: "error_log", alerts: '["steam_key_rejected"]' });
     expect(errors).toHaveBeenCalledWith(expect.stringContaining('"alert":"steam_key_rejected"'));

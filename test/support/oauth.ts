@@ -68,12 +68,23 @@ export class Browser {
     return this.#send(url, { headers });
   }
 
-  async post(url: string, body: URLSearchParams, origin = PUBLIC_ORIGIN): Promise<Response> {
-    return this.#send(url, {
-      method: "POST",
-      body,
-      headers: { ...BROWSER, origin, "content-type": "application/x-www-form-urlencoded" },
-    });
+  /**
+   * A form post. Real browsers send "Origin: null" under some referrer policies,
+   * so tests can set the Origin and Sec-Fetch-Site headers a browser would send.
+   */
+  async post(
+    url: string,
+    body: URLSearchParams,
+    origin = PUBLIC_ORIGIN,
+    fetchSite?: "same-origin" | "cross-site",
+  ): Promise<Response> {
+    const headers: Record<string, string> = {
+      ...BROWSER,
+      origin,
+      "content-type": "application/x-www-form-urlencoded",
+    };
+    if (fetchSite) headers["sec-fetch-site"] = fetchSite;
+    return this.#send(url, { method: "POST", body, headers });
   }
 
   async #send(url: string, init: RequestInit): Promise<Response> {

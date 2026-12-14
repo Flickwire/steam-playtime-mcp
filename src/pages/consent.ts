@@ -1,6 +1,6 @@
 import type { Auth } from "../auth/auth.ts";
 import { AUTH_BASE_PATH, PUBLIC_ORIGIN } from "../config.ts";
-import { escapeHtml, page } from "./html.ts";
+import { escapeHtml, isSameOriginPost, page } from "./html.ts";
 
 /**
  * The consent step. The OAuth provider redirects here with the signed
@@ -56,7 +56,7 @@ export async function renderConsent(request: Request, auth: Auth): Promise<Respo
 }
 
 export async function submitConsent(request: Request, auth: Auth): Promise<Response> {
-  if (request.headers.get("origin") !== PUBLIC_ORIGIN) {
+  if (!isSameOriginPost(request)) {
     return page("Request blocked", "<h1>Request blocked</h1><p>Start again from Claude.</p>", 403);
   }
 

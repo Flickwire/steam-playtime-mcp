@@ -4,7 +4,7 @@ import { SteamSignInError, steamLoginUrl, verifySteamAssertion } from "../auth/s
 import { PUBLIC_ORIGIN, TOKEN_LIFETIMES } from "../config.ts";
 import type { Telemetry } from "../monitoring/telemetry.ts";
 import { ownedKey } from "../steam/cache.ts";
-import { page } from "./html.ts";
+import { isSameOriginPost, page } from "./html.ts";
 
 /**
  * "Forget me": deletes everything held for a SteamID, after the user proves
@@ -35,7 +35,7 @@ const again = `<p><a href="/forget">Back to Forget me</a></p>`;
 
 /** POST /forget/start: sets the state cookie and sends the browser to Steam. */
 export async function startForget(request: Request, secret: string): Promise<Response> {
-  if (request.headers.get("origin") !== PUBLIC_ORIGIN) {
+  if (!isSameOriginPost(request)) {
     return page("Not allowed", `<h1>Not allowed</h1><p>Start from the Forget me page.</p>${again}`, 403);
   }
   const nonce = crypto.randomUUID();

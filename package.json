@@ -1,6 +1,6 @@
 {
   "name": "steam-playtime-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Playlog for Steam: a read-only MCP connector that gives Claude your Steam play history for game recommendations.",
   "license": "MIT",

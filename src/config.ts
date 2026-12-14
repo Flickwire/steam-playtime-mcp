@@ -1,5 +1,5 @@
 /** Exported from here, not from index.ts: workerd treats every export of the entry module as an entrypoint. */
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 /** Public origin of the connector. Cookies, OAuth issuer and Steam's OpenID realm all derive from it. */
 export const PUBLIC_ORIGIN = "https://playlog.blueskye.co.uk";

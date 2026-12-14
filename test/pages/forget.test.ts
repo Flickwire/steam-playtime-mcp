@@ -86,6 +86,16 @@ describe("Forget me", () => {
     expect(await done.text()).toContain("nothing to delete");
   });
 
+  it("starts from a browser that sends Origin: null on a same-origin post", async () => {
+    const response = await new Browser().post(
+      `${PUBLIC_ORIGIN}/forget/start`,
+      new URLSearchParams(),
+      "null",
+      "same-origin",
+    );
+    expect(response.status).toBe(303);
+  });
+
   it("refuses to start from another site", async () => {
     const response = await new Browser().post(
       `${PUBLIC_ORIGIN}/forget/start`,

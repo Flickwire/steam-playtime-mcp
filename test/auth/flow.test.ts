@@ -61,7 +61,7 @@ describe("sign-in, consent and tokens", () => {
     const consentPage = await browser.get(consentUrl.toString());
     expect(consentPage.status).toBe(200);
     expect(consentPage.headers.get("content-security-policy")).toContain("default-src 'none'");
-    expect(consentPage.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(consentPage.headers.get("referrer-policy")).toBe("same-origin");
     expect(await consentPage.text()).toContain("client.example");
 
     const decision = await browser.post(
@@ -213,6 +213,31 @@ describe("consent page guards", () => {
       `${PUBLIC_ORIGIN}/consent`,
       new URLSearchParams({ decision: "allow", oauth_query: consentUrl.search.slice(1) }),
       "https://evil.example",
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("accepts a same-origin post from a browser that sends Origin: null", async () => {
+    const browser = new Browser();
+    const consentUrl = await signInThroughSteam(browser, (await pkce()).challenge);
+    const response = await browser.post(
+      `${PUBLIC_ORIGIN}/consent`,
+      new URLSearchParams({ decision: "allow", oauth_query: consentUrl.search.slice(1) }),
+      "null",
+      "same-origin",
+    );
+    expect(response.status).toBe(303);
+    expect(`${location(response).origin}${location(response).pathname}`).toBe(REDIRECT_URI);
+  });
+
+  it("still blocks Origin: null when the browser says the post is cross-site", async () => {
+    const browser = new Browser();
+    const consentUrl = await signInThroughSteam(browser, (await pkce()).challenge);
+    const response = await browser.post(
+      `${PUBLIC_ORIGIN}/consent`,
+      new URLSearchParams({ decision: "allow", oauth_query: consentUrl.search.slice(1) }),
+      "null",
+      "cross-site",
     );
     expect(response.status).toBe(403);
   });

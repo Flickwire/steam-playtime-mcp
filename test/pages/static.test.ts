@@ -29,7 +29,7 @@ describe.each(PAGES)("%s", (path) => {
     const response = await exports.default.fetch(`${PUBLIC_ORIGIN}${path}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("referrer-policy")).toBe("same-origin");
     const html = await response.text();
     expect(html).toContain("not affiliated with, sponsored or");
     expect(html).toContain("trademarks of Valve Corporation");

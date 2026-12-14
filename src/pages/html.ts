@@ -1,3 +1,5 @@
+import { PUBLIC_ORIGIN } from "../config.ts";
+
 /** Minimal server-rendered pages: no scripts, strict CSP, never cached, no referrer. Styles come from /style.css. */
 
 const ESCAPES: Record<string, string> = {
@@ -14,7 +16,10 @@ export const escapeHtml = (value: string): string =>
 const SECURITY_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
-  "referrer-policy": "no-referrer",
+  // same-origin, not no-referrer: under no-referrer browsers send "Origin: null" on
+  // form posts, which breaks the same-origin checks on /consent and /forget/start.
+  // Other sites (Steam, Claude, clients) still get no referrer.
+  "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   // form-action must allow https: because the consent answer redirects to the client.
   "content-security-policy":
@@ -31,4 +36,15 @@ ${body}
 <footer>Playlog for Steam is not affiliated with Valve. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.</footer>
 </body></html>`;
   return new Response(html, { status, headers: SECURITY_HEADERS });
+}
+
+/**
+ * True when a form post comes from one of our own pages. Origin is checked
+ * first; a browser that sends "Origin: null" or none is accepted only if its
+ * Fetch Metadata says same-origin, which another site cannot forge.
+ */
+export function isSameOriginPost(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === PUBLIC_ORIGIN) return true;
+  return (origin === null || origin === "null") && request.headers.get("sec-fetch-site") === "same-origin";
 }

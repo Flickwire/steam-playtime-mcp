@@ -1,7 +1,8 @@
-# Static pages: no scripts at all. form-action allows Steam because "Forget me"
+# Static pages: no scripts at all. Referrer-Policy is same-origin, not no-referrer, because
+# no-referrer makes browsers send "Origin: null" on the Forget me form post. form-action allows Steam because "Forget me"
 # posts to /forget/start, which redirects to Steam's sign-in page.
 /*
   Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self' https://steamcommunity.com; frame-ancestors 'none'; base-uri 'none'
-  Referrer-Policy: no-referrer
+  Referrer-Policy: same-origin
   X-Content-Type-Options: nosniff
   Cache-Control: public, max-age=3600

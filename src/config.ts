@@ -21,3 +21,10 @@ export const TOKEN_LIFETIMES = {
   browserSessionSeconds: 60 * 60,
   steamSignInStateSeconds: 10 * 60,
 } as const;
+
+/** Publisher contact for support, privacy and security reports. */
+export const CONTACT_EMAIL = "playlog@blueskye.co.uk";
+export const REPOSITORY_URL = "https://github.com/Flickwire/steam-playtime-mcp";
+
+/** A user with no live grant and no live browser session is deleted this long after creation, at the earliest. */
+export const ORPHAN_GRACE_SECONDS = 24 * 60 * 60;

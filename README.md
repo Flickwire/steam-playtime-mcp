@@ -4,7 +4,7 @@ A read-only [MCP](https://modelcontextprotocol.io) connector that gives Claude y
 history (what you own, how long you've played each game, and how recently) so it can recommend
 games you'll actually enjoy.
 
-> **Status:** in development (milestone 4 of 7: MCP server). Not yet deployed.
+> **Status:** in development (milestone 5 of 7: public pages). Not yet deployed.
 
 ## What it reads
 
@@ -52,7 +52,14 @@ One Cloudflare Worker on `playlog.blueskye.co.uk`:
   protocol and 2025-era clients through its stateless fallback. A fresh server per request, after
   an Origin check and bearer-token verification (signature, issuer, audience, expiry, scope).
 - **Steam client** that trims responses to five fields per game and caches them for 15 minutes.
-- **Monitoring:** Workers Logs, Analytics Engine metrics, and a 90-day `error_log` table in D1.
+- **Public pages** (`public/`, served as static assets with a strict CSP): landing page, `/docs`,
+  `/privacy` and `/forget`. The Worker handles the "Forget me" Steam round trip and
+  `/.well-known/security.txt`. Tests check that every period and limit the pages state matches the
+  constant the code uses.
+- **Data lifecycle:** "Forget me" deletes a user at once after Steam sign-in. The daily job deletes
+  users with no live grant (disconnected or expired) a day after they lose it.
+- **Monitoring:** the Worker's own log lines, Analytics Engine metrics, and a 90-day `error_log` table
+  in D1.
 
 ## Development
 
@@ -160,9 +167,11 @@ with the MCP SDK.
 Every tool call and every call to Steam leaves a record, and none of it holds SteamIDs, game names,
 tokens or the API key:
 
-- **Workers Logs** (7 days): one JSON line per tool call, Steam call and sign-in, with a request ID
-  and a 12-character hash of the grant. Failures are logged with `console.error`, so Cloudflare's
-  error grouping and alerts see them.
+- **Workers Logs** (up to 7 days): one JSON line per tool call, Steam call and sign-in, with a request
+  ID and a 12-character hash of the grant. Failures are logged with `console.error`, so Cloudflare's
+  error grouping and alerts see them. Cloudflare's automatic invocation logs are **off**: they record
+  full request URLs and headers, which would put SteamIDs (from the sign-in callbacks) and IP
+  addresses in the logs. Uncaught errors are caught at the top of the Worker and recorded instead.
 - **Analytics Engine** (`playlog_events`): one data point per event, with kind, name, outcome,
   latency, HTTP status and cache hit.
 - **D1 `error_log`** (90 days, at most 1,000 rows a day): every failed tool call, Steam call and
@@ -197,6 +206,8 @@ Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. One-t
    `npx wrangler secret put ANALYTICS_API_TOKEN` (an API token with Account Analytics: Read).
 5. In the Cloudflare dashboard, turn on alerts for this Worker's errors (which include the daily
    job's `alert` lines) and for CPU-limit exceeded.
+6. Set up the contact address `playlog@blueskye.co.uk` (for example with Cloudflare Email Routing).
+   The privacy policy, docs and `security.txt` all name it (`CONTACT_EMAIL` in `src/config.ts`).
 
 ## Licence
 

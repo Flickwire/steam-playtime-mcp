@@ -6,7 +6,7 @@ import { Telemetry, shortHash } from "../monitoring/telemetry.ts";
 import { SteamClient } from "../steam/client.ts";
 import type { OwnedLibrary } from "../steam/owned.ts";
 import type { ToolDeps } from "./tools.ts";
-import { createServer } from "./tools.ts";
+import { NoSteamAccountError, createServer } from "./tools.ts";
 
 /**
  * Browsers may call /mcp only from these origins (DNS-rebinding defence).
@@ -20,19 +20,12 @@ export const ALLOWED_ORIGINS: ReadonlySet<string> = new Set([
 
 const REQUIRED_SCOPES = ["playlog:read"];
 
-class MissingSteamAccountError extends Error {
-  constructor() {
-    super("no Steam account linked to this user");
-    this.name = "MissingSteamAccountError";
-  }
-}
-
 async function steamIdFor(db: D1Database, userId: string): Promise<string> {
   const row = await db
     .prepare(`SELECT "accountId" FROM "account" WHERE "userId" = ?1 AND "providerId" = 'steam' LIMIT 1`)
     .bind(userId)
     .first<{ accountId: string }>();
-  if (!row) throw new MissingSteamAccountError();
+  if (!row) throw new NoSteamAccountError();
   return row.accountId;
 }
 

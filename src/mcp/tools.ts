@@ -31,7 +31,16 @@ export type ToolOutcome =
   | "steam_error"
   | "throttled"
   | "invalid_cursor"
+  | "not_connected"
   | "internal_error";
+
+/** The token is valid but its user was deleted ("Forget me") within the token's last hour. */
+export class NoSteamAccountError extends Error {
+  constructor() {
+    super("no Steam account linked to this user");
+    this.name = "NoSteamAccountError";
+  }
+}
 
 export interface ToolCallEvent {
   tool: ToolName;
@@ -63,6 +72,8 @@ export const MESSAGES: Record<Exclude<ToolOutcome, "ok">, string> = {
   throttled: "Too many Playlog calls in the last minute from this connection. Wait about a minute.",
   invalid_cursor:
     "That cursor has expired or belongs to a different query. Call list_my_games again without a cursor.",
+  not_connected:
+    "This Playlog connection's data was deleted. Disconnect and reconnect Playlog in Claude to use it again.",
   internal_error: "Something went wrong in Playlog. The error has been logged; try again later.",
 };
 
@@ -77,6 +88,7 @@ const json = (value: unknown): CallToolResult => ({
 
 function outcomeOf(error: unknown): Exclude<ToolOutcome, "ok"> {
   if (error instanceof InvalidCursorError) return "invalid_cursor";
+  if (error instanceof NoSteamAccountError) return "not_connected";
   if (error instanceof SteamError) {
     switch (error.code) {
       case "profile_private":

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forget me · Playlog for Steam</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav>
+      <a href="/">Playlog for Steam</a>
+      <a href="/docs">Docs</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/forget">Forget me</a>
+    </nav>
+
+    <h1>Forget me</h1>
+    <p>This deletes everything Playlog holds for your Steam account, straight away:</p>
+    <ul>
+      <li>your SteamID and Playlog's record of you;</li>
+      <li>every connection to Claude, so Claude can no longer read your play history through Playlog;</li>
+      <li>any cached copy of your play history.</li>
+    </ul>
+    <p>
+      To prove the account is yours, you sign in through Steam. Playlog never sees your Steam password.
+      Nothing on Steam itself changes.
+    </p>
+    <p class="muted">
+      You don't need this page if you have removed the connector in Claude: Playlog deletes your record within
+      a day of the connection ending. This page is for deleting it now, or if you're not sure the connection
+      was removed.
+    </p>
+
+    <form method="post" action="/forget/start">
+      <div class="actions">
+        <button type="submit" class="danger">Sign in through Steam and delete my data</button>
+      </div>
+    </form>
+
+    <footer>
+      <p>
+        Playlog for Steam is an independent project by Skye Brady. It is not affiliated with, sponsored or
+        endorsed by Valve Corporation.
+      </p>
+      <p>
+        Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S.
+        and/or other countries.
+      </p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Docs · Playlog for Steam</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav>
+      <a href="/">Playlog for Steam</a>
+      <a href="/docs">Docs</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/forget">Forget me</a>
+    </nav>
+
+    <h1>Using Playlog for Steam</h1>
+    <p>
+      Playlog gives Claude read-only access to your own Steam library and play history, so it can recommend
+      games based on what you actually play. Setup takes about two minutes.
+    </p>
+
+    <h2 id="setup">1. Make your game details public on Steam</h2>
+    <p>
+      Steam only shares play history that your privacy settings allow. Open
+      <a href="https://steamcommunity.com/my/edit/settings">Steam's privacy settings</a> and check three
+      things:
+    </p>
+    <ul>
+      <li>
+        <strong>My profile</strong> is Public. Game details can never be more visible than your profile.
+      </li>
+      <li><strong>Game details</strong> is Public.</li>
+      <li>
+        <strong>Always keep my total playtime private</strong> is <em>unticked</em>. If it is ticked, Steam
+        hides your hours and Playlog sees every game as unplayed.
+      </li>
+    </ul>
+    <p class="muted">
+      Games you have marked as private in your Steam library stay hidden from Playlog, which is a good way to
+      leave a few out.
+    </p>
+
+    <h2>2. Add the connector in Claude</h2>
+    <p>In Claude's connector settings, add a custom connector with this URL:</p>
+    <p><code>https://playlog.blueskye.co.uk/mcp</code></p>
+    <p>
+      Claude sends you to Steam to sign in. Playlog never sees your Steam password; Steam only confirms which
+      account you are. You then see a consent page naming the app asking for access. Approve it, and Claude
+      can use the tools below.
+    </p>
+
+    <h2>3. Ask for recommendations</h2>
+    <ul>
+      <li>"Look at my Steam history and suggest three games I'd enjoy next."</li>
+      <li>"What have I bought and never played that suits my tastes?"</li>
+      <li>"Which games did I drop quickly? Is there a pattern?"</li>
+      <li>"I loved the games I've played most recently. Find similar ones on sale."</li>
+    </ul>
+
+    <h2 id="tools">Tools</h2>
+    <p>
+      All three tools are read-only, and none of them takes a SteamID: the account is always the one that
+      signed in.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>What it returns</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>get_play_summary</code></td>
+          <td>
+            Counts (owned, played, never launched), total hours, and up to 15 games in each of five lists:
+            most played; played in the last 2 weeks; returned to (played in the last 2 weeks, with at least
+            75% of its hours from before then); tried and dropped (under 2 hours and not played for 180 days);
+            and never launched.
+          </td>
+        </tr>
+        <tr>
+          <td><code>list_my_games</code></td>
+          <td>
+            One row per game: name, total hours, hours in the last 2 weeks and last-played date. Sort by
+            recent, most played, least played or name; filter by hours or date; up to 200 rows per page.
+          </td>
+        </tr>
+        <tr>
+          <td><code>get_store_details</code></td>
+          <td>
+            Public store details for up to 10 games: genres, categories, release date, short description and
+            store link. No personal data.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 id="limits">Limits</h2>
+    <ul>
+      <li>Play history can be up to 15 minutes old: Steam's answer is cached for that long.</li>
+      <li>Each connection can make 30 tool calls a minute. Claude is told to wait if it goes over.</li>
+      <li>
+        Steam doesn't record sessions or purchase dates, so Playlog can't tell when you bought a game or how
+        often you played it, only the totals and the last time.
+      </li>
+      <li>Very large libraries (many thousands of games) may occasionally take a retry on the first call.</li>
+    </ul>
+
+    <h2 id="problems">If something goes wrong</h2>
+    <ul>
+      <li>
+        <strong>"Your Steam game details are private"</strong>: change the settings in step 1, then ask again.
+        No reconnecting needed.
+      </li>
+      <li><strong>Every game shows 0 hours</strong>: untick "Always keep my total playtime private".</li>
+      <li><strong>Sign-in fails</strong>: try again, and finish the Steam step within 10 minutes.</li>
+    </ul>
+
+    <h2 id="disconnect">Disconnecting and deleting your data</h2>
+    <p>
+      Removing the connector in Claude ends the connection, and Playlog deletes your record within a day of
+      the connection's tokens being revoked or expiring. To delete everything straight away, use
+      <a href="/forget">Forget me</a>. The <a href="/privacy">privacy policy</a> has the details.
+    </p>
+
+    <h2 id="support">Support</h2>
+    <p>
+      Email <a href="mailto:playlog@blueskye.co.uk">playlog@blueskye.co.uk</a> or open an issue on
+      <a href="https://github.com/Flickwire/steam-playtime-mcp/issues">GitHub</a>. Report security issues
+      privately, as described in <a href="/.well-known/security.txt">security.txt</a>.
+    </p>
+    <p>
+      Playlog is free and open source. If it's useful to you, you can
+      <a href="https://github.com/sponsors/Flickwire">sponsor it on GitHub</a> to help cover hosting.
+    </p>
+
+    <footer>
+      <p>
+        Playlog for Steam is an independent project by Skye Brady. It is not affiliated with, sponsored or
+        endorsed by Valve Corporation.
+      </p>
+      <p>
+        Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S.
+        and/or other countries.
+      </p>
+    </footer>
+  </body>
+</html>

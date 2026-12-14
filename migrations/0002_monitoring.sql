@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS error_log (
   day TEXT NOT NULL,         -- YYYY-MM-DD (UTC)
   request_id TEXT NOT NULL,
   grant_hash TEXT,           -- truncated SHA-256 of user and client IDs
-  kind TEXT NOT NULL,        -- tool | upstream | sign_in
-  name TEXT NOT NULL,        -- tool name, upstream name or "steam_openid"
+  kind TEXT NOT NULL,        -- tool | upstream | sign_in | worker
+  name TEXT NOT NULL,        -- tool, upstream, "steam_openid", "forget" or a request path
   code TEXT NOT NULL,        -- outcome code
   status INTEGER,            -- HTTP status from upstream, when there was one
   message TEXT NOT NULL      -- error detail with IDs and URLs removed

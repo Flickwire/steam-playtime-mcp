@@ -15,7 +15,7 @@ import type { UpstreamEvent } from "../steam/errors.ts";
 export const ERROR_LOG_DAILY_CAP = 1_000;
 const MAX_MESSAGE = 300;
 
-export type EventKind = "tool" | "upstream" | "sign_in";
+export type EventKind = "tool" | "upstream" | "sign_in" | "worker";
 
 export interface FailureRecord {
   kind: EventKind;
@@ -166,6 +166,13 @@ export class Telemetry {
   signIn(outcome: "ok"): void {
     this.#emit(false, { event: "sign_in", name: "steam_openid", outcome });
     this.#point("sign_in", "steam_openid", outcome, 0, 0, false);
+  }
+
+  /** A completed "Forget me": counted, never logged with the SteamID. */
+  forgotten(deleted: boolean): void {
+    const outcome = deleted ? "deleted" : "nothing_to_delete";
+    this.#emit(false, { event: "forget", outcome });
+    this.#point("sign_in", "forget", outcome, 0, 0, false);
   }
 
   /** Anything else worth a row: sign-in failures, transport errors. */

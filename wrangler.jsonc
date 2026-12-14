@@ -54,8 +54,12 @@
   //   ANALYTICS_API_TOKEN  optional, see "vars" above
   "secrets": { "required": ["STEAM_API_KEY", "BETTER_AUTH_SECRET"] },
 
+  // Only the Worker's own log lines (src/monitoring/telemetry.ts). Cloudflare's automatic
+  // invocation logs would record full request URLs and headers, which means SteamIDs from the
+  // sign-in callbacks and visitors' IP addresses, so they are off.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": false },
   },
 }

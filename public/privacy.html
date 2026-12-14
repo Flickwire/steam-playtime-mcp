@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy · Playlog for Steam</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav>
+      <a href="/">Playlog for Steam</a>
+      <a href="/docs">Docs</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/forget">Forget me</a>
+    </nav>
+
+    <h1>Privacy policy</h1>
+    <p class="muted">Last updated 14 December 2026</p>
+
+    <p>
+      Playlog for Steam reads your Steam play history so Claude can recommend games, and keeps as little as it
+      can. In short: the only thing about you it stores is your SteamID, with the record of your connection to
+      Claude, and only while you're connected; it keeps your play history for at most 15 minutes; and it never
+      sells or shares anything.
+    </p>
+
+    <h2 id="who">Who runs it</h2>
+    <p>
+      Playlog for Steam is run by Skye Brady, an individual in the United Kingdom, who is the data controller.
+      Contact: <a href="mailto:playlog@blueskye.co.uk">playlog@blueskye.co.uk</a>. The source code is public
+      on <a href="https://github.com/Flickwire/steam-playtime-mcp">GitHub</a>, so you can check everything
+      below.
+    </p>
+
+    <h2 id="what">What is read, what is kept, and for how long</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Where it comes from</th>
+          <th>What happens to it</th>
+          <th>How long</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Your SteamID (a public account number)</td>
+          <td>Steam, when you sign in through it</td>
+          <td>Stored, linked to a random Playlog user ID</td>
+          <td>
+            While you're connected; deleted within a day after the connection is revoked or expires, or at
+            once through <a href="/forget">Forget me</a>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            For each game you own: its app ID, name, total minutes played, minutes in the last 2 weeks and
+            last-played date
+          </td>
+          <td>Steam's Web API, each time Claude uses a tool</td>
+          <td>
+            Sent to Claude as the tool's answer. Cached at Cloudflare, under a one-way hash of your SteamID,
+            to avoid asking Steam again
+          </td>
+          <td>Cache: up to 15 minutes</td>
+        </tr>
+        <tr>
+          <td>Public store details for games Claude asks about (genres, release date, description)</td>
+          <td>Steam's store</td>
+          <td>Cached; contains nothing about you</td>
+          <td>Up to 24 hours</td>
+        </tr>
+        <tr>
+          <td>Your connection to Claude: which app was approved, the scopes it was given, and its tokens</td>
+          <td>Created when you approve the connection</td>
+          <td>Stored; tokens only as hashes</td>
+          <td>
+            Access tokens 1 hour; the connection ends after 30 days unused and at most 90 days after you last
+            signed in through Steam
+          </td>
+        </tr>
+        <tr>
+          <td>Sign-in cookies in your browser</td>
+          <td>Set during sign-in, and during Forget me</td>
+          <td>
+            Carry you through Steam sign-in to the consent page or to deletion. No IP address or browser
+            details are stored with them
+          </td>
+          <td>10 minutes for the Steam step; 1 hour for the sign-in session</td>
+        </tr>
+        <tr>
+          <td>
+            Operational logs: a request ID, the tool or step, its outcome and timing, and a 12-character hash
+            standing for your connection
+          </td>
+          <td>Created by the service</td>
+          <td>
+            Used to find and fix faults. They never contain your SteamID, game names, tokens or IP address
+          </td>
+          <td>Logs up to 7 days; error records 90 days; daily totals (with no identifiers) 400 days</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Playlog never asks for or sees your Steam password. It does not read your name, avatar, country,
+      friends, achievements, wishlist, inventory, reviews or anything else on your profile, and it has no
+      access to games you've marked as private on Steam.
+    </p>
+
+    <h2 id="claude">What Claude receives</h2>
+    <p>
+      When Claude uses a tool, the answer (the game data above) goes to Claude as part of your conversation.
+      From then on it is handled under Anthropic's own privacy policy, like anything else in your chat.
+      Playlog never sends Claude your SteamID.
+    </p>
+
+    <h2 id="why">Why it's used, and the legal basis</h2>
+    <p>
+      The data is used only to provide the service you ask for: letting Claude read your play history to
+      recommend games. Under UK data protection law, the basis is that this processing is necessary to provide
+      that service to you. The logs are kept under legitimate interests, to keep the service secure and
+      working. There is no advertising, profiling, tracking or analytics script, and nothing is sold or shared
+      with anyone for their own use.
+    </p>
+
+    <h2 id="processors">Who else handles it</h2>
+    <ul>
+      <li>
+        <strong>Cloudflare</strong> hosts the service, its database, cache and logs. Cloudflare runs a global
+        network, so data may be processed outside the UK, under Cloudflare's data processing terms.
+      </li>
+      <li>
+        <strong>Valve (Steam)</strong> is where your play history comes from. Steam sees that Playlog asked
+        for your library, as with any app using Steam's Web API.
+      </li>
+    </ul>
+
+    <h2 id="rights">Your rights</h2>
+    <p>
+      You can ask to see, correct or delete your data, or object to its use. The quickest way to delete it is
+      <a href="/forget">Forget me</a>. For anything else, email
+      <a href="mailto:playlog@blueskye.co.uk">playlog@blueskye.co.uk</a>. You can also complain to the UK
+      Information Commissioner's Office at <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.
+    </p>
+
+    <h2 id="children">Children</h2>
+    <p>
+      Playlog is not aimed at children, and it relies on a Steam account, which Steam's own age rules govern.
+    </p>
+
+    <h2 id="changes">Changes</h2>
+    <p>
+      If this policy changes, the new version will be posted here with a new date, and the change will be
+      visible in the project's history on GitHub.
+    </p>
+
+    <footer>
+      <p>
+        Playlog for Steam is an independent project by Skye Brady. It is not affiliated with, sponsored or
+        endorsed by Valve Corporation.
+      </p>
+      <p>
+        Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S.
+        and/or other countries.
+      </p>
+    </footer>
+  </body>
+</html>

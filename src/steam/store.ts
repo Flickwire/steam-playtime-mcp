@@ -29,14 +29,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const descriptions = (value: unknown, max: number): string[] => {
   if (!Array.isArray(value)) return [];
-  const out: string[] = [];
+  // Steam sometimes repeats a category (e.g. "DualShock Controller Support" twice).
+  const out = new Set<string>();
   for (const item of value) {
     if (!isRecord(item)) continue;
     const text = cleanText(item.description, 60);
-    if (text) out.push(text);
-    if (out.length === max) break;
+    if (text) out.add(text);
+    if (out.size === max) break;
   }
-  return out;
+  return [...out];
 };
 
 /**

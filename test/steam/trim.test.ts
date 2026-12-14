@@ -90,6 +90,17 @@ describe("trimAppDetails", () => {
     });
   });
 
+  it("drops repeated categories", () => {
+    const body = structuredClone(storeHades);
+    const data = body["1145360"].data;
+    data.categories = [...data.categories, ...data.categories];
+    expect(trimAppDetails(1145360, body)?.categories).toEqual([
+      "Single-player",
+      "Steam Achievements",
+      "Full controller support",
+    ]);
+  });
+
   it("returns null when Steam reports success: false", () => {
     expect(trimAppDetails(999999999, storeNotFound)).toBeNull();
   });

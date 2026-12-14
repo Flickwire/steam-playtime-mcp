@@ -10,11 +10,11 @@ games you'll actually enjoy.
 
 Only the signed-in user's own data, via Steam's official Web API:
 
-| Per game | Source |
-| --- | --- |
-| App ID, name | `IPlayerService/GetOwnedGames` |
-| Total minutes played, minutes in the last 2 weeks | same |
-| Last played date | same |
+| Per game                                          | Source                         |
+| ------------------------------------------------- | ------------------------------ |
+| App ID, name                                      | `IPlayerService/GetOwnedGames` |
+| Total minutes played, minutes in the last 2 weeks | same                           |
+| Last played date                                  | same                           |
 
 Plus public store details (genres, categories, release date) for games Claude asks about. Nothing
 else: no friends, achievements, wishlist, inventory or profile details. Your Steam **Game details**
@@ -22,11 +22,11 @@ privacy setting must be Public.
 
 ## Tools
 
-| Tool | What it returns |
-| --- | --- |
-| `get_play_summary` | Library shape in one call: most played, recent, recently returned to, tried and dropped, never launched |
-| `list_my_games` | Paged per-game playtime and last-played dates |
-| `get_store_details` | Public store details for up to 10 app IDs |
+| Tool                | What it returns                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `get_play_summary`  | Library shape in one call: most played, recent, recently returned to, tried and dropped, never launched |
+| `list_my_games`     | Paged per-game playtime and last-played dates                                                           |
+| `get_store_details` | Public store details for up to 10 app IDs                                                               |
 
 All tools are read-only and never take a SteamID: the account is always the one that signed in.
 
@@ -43,18 +43,29 @@ One Cloudflare Worker on `playlog.blueskye.co.uk`:
 
 ## Development
 
-Requires Node 22+ and **npm 11** (it enforces the `allowScripts` list in `package.json`).
+Requires Node 22.22+ (CI uses Node 26) and **npm 12**.
 
 ```sh
-npm install -g npm@11
+npm install -g npm@12
 npm ci
 cp .dev.vars.example .dev.vars   # fill in your own Steam Web API key
 npm run dev                      # local Worker on http://localhost:8787
-npm run check                    # typecheck + lint + tests
+npm run check                    # format check + typecheck + lint + tests
+npm run format                   # apply formatting
 ```
 
-Tests run inside the Workers runtime with
-[`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/).
+| Concern       | Tool                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Type checking | TypeScript 7 (native compiler)                                                                                                             |
+| Linting       | [oxlint](https://oxc.rs/docs/guide/usage/linter) with type-aware rules via `oxlint-tsgolint`                                               |
+| Formatting    | [oxfmt](https://oxc.rs/docs/guide/usage/formatter)                                                                                         |
+| Tests         | Vitest inside the Workers runtime via [`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/) |
+
+**Supply-chain rules.** `.npmrc` sets `min-release-age=7`, so npm never installs a package version
+published less than 7 days ago, and Dependabot uses a matching 7-day cooldown. npm 12 also refuses
+install scripts unless the package is listed in `allowScripts` (currently only `esbuild` and
+`workerd`, which download their native binaries).
+
 After changing `wrangler.jsonc` bindings, run `npm run types` and commit `worker-configuration.d.ts`.
 
 ## Deployment

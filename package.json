@@ -10,33 +10,33 @@
     "url": "git+https://github.com/Flickwire/steam-playtime-mcp.git"
   },
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
-  "packageManager": "npm@11.21.3",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "types": "wrangler types",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "oxlint --type-aware --deny-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run format:check && npm run typecheck && npm run lint && npm run test",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.11.3",
-    "@eslint/js": "10.0.1",
-    "eslint": "10.17.0",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.76.0",
+    "@cloudflare/vitest-plugin": "1.10.4",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.171.1"
   },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "packageManager": "npm@12.2.3",
   "allowScripts": {
-    "esbuild@0.28.1": true,
     "esbuild@0.28.2": true,
-    "workerd@1.20260815.1": true,
-    "workerd@1.20261208.1": true
+    "workerd@1.20261203.1": true
   }
 }

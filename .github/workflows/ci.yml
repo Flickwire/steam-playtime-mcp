@@ -27,8 +27,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # npm 11 enforces the allowScripts list in package.json.
-      - run: npm install -g npm@11.21.3
+      # npm 12 enforces allowScripts and the 7-day min-release-age in .npmrc.
+      - run: npm install -g npm@12.2.3
 
       - run: npm ci
 
@@ -37,6 +37,7 @@ jobs:
           npm run types
           git diff --exit-code worker-configuration.d.ts
 
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test

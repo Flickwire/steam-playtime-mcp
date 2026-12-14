@@ -5,12 +5,15 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Matches min-release-age=7 in .npmrc: never propose a version younger than 7 days.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       cloudflare:
         patterns: ["wrangler", "@cloudflare/*"]
-      lint:
-        patterns: ["eslint", "@eslint/*", "typescript-eslint"]
+      oxc:
+        patterns: ["oxlint", "oxlint-*", "oxfmt"]
       test:
         patterns: ["vitest", "@vitest/*"]
 
@@ -19,3 +22,5 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7

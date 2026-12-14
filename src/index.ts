@@ -5,7 +5,7 @@
  * sign-in), consent page and grant maintenance. The MCP tools arrive in
  * milestone 4 and the public pages in milestone 5.
  */
-import { getAuth } from "./auth/auth.ts";
+import { auth } from "./auth/instance.ts";
 import { pruneAuthData } from "./auth/maintenance.ts";
 import { AUTH_BASE_PATH, VERSION } from "./config.ts";
 import { renderConsent, submitConsent } from "./pages/consent.ts";
@@ -33,12 +33,12 @@ export default {
     }
 
     if (pathname.startsWith(`${AUTH_BASE_PATH}/`) || pathname.startsWith("/.well-known/oauth-")) {
-      return getAuth(env).handler(request);
+      return auth.handler(request);
     }
 
     if (pathname === "/consent") {
-      if (request.method === "GET") return renderConsent(request, getAuth(env));
-      if (request.method === "POST") return submitConsent(request, getAuth(env));
+      if (request.method === "GET") return renderConsent(request, auth);
+      if (request.method === "POST") return submitConsent(request, auth);
       return new Response(null, { status: 405, headers: { allow: "GET, POST" } });
     }
 

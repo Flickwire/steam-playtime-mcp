@@ -5,6 +5,7 @@ import type { BetterAuthOptions } from "better-auth";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { AUTH_BASE_PATH, MCP_RESOURCE, MCP_SCOPES, PUBLIC_ORIGIN, TOKEN_LIFETIMES } from "../config.ts";
+import { authLogger } from "./logger.ts";
 import { steamSignIn } from "./steam-plugin.ts";
 
 export interface AuthDependencies {
@@ -31,6 +32,7 @@ export function authOptions(deps: AuthDependencies) {
     secret: deps.secret,
     database: deps.database,
     telemetry: { enabled: false },
+    logger: authLogger,
     // The JWT plugin's own /token route is not needed: tokens come from /oauth2/token.
     disabledPaths: ["/token"],
     session: {
@@ -77,15 +79,3 @@ export function createAuth(deps: AuthDependencies) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
-
-const instances = new WeakMap<object, Auth>();
-
-/** One auth instance per Worker isolate: building it is the expensive part of a cold start. */
-export function getAuth(env: Env): Auth {
-  let auth = instances.get(env);
-  if (!auth) {
-    auth = createAuth({ secret: env.BETTER_AUTH_SECRET, database: env.DB });
-    instances.set(env, auth);
-  }
-  return auth;
-}

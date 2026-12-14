@@ -113,15 +113,19 @@ for cached libraries, about 40% smaller than objects.
 
 ### Cold start
 
-Better Auth does its set-up on the first request an isolate serves. On the same 2-core VM:
+The auth instance is built while the isolate starts (`src/auth/instance.ts`), so Better Auth's
+construction and context set-up count against the 1-second start-up limit rather than the first
+request. Start-up code may not do I/O, so Better Auth's resource seed fails there, is filtered out of
+the logs (`src/auth/logger.ts`), and runs on first use instead. Compiling the router still happens on
+the first request. On the same 2-core VM (start-up split estimated from a per-step breakdown):
 
 | Step                                                                          | CPU        |
 | ----------------------------------------------------------------------------- | ---------- |
-| Module start-up (counts against the 1-second start-up limit, not the request) | 80–100 ms  |
-| First auth request on a new isolate                                           | 40–50 ms   |
+| Module start-up (counts against the 1-second start-up limit, not the request) | 100–120 ms |
+| First auth request on a new isolate                                           | ~20–25 ms  |
 | Later auth requests                                                           | under 1 ms |
 
-The first request on a fresh isolate is over the free plan's 10 ms, so on Workers Free it may fail
+The first request on a fresh isolate is still over the free plan's 10 ms, so on Workers Free it may fail
 with error 1102 and succeed on retry. Cloudflare routes nearly all requests to warm isolates, but this
 is the main argument for Workers Paid at launch. Minifying the bundle halved it to 1.4 MB
 (363 KB gzipped).

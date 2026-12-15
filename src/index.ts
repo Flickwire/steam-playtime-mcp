@@ -5,6 +5,7 @@
  * consent page, the MCP endpoint, "Forget me", security.txt and the daily
  * maintenance job. The other public pages are static assets in public/.
  */
+import { hostedClientDocument } from "./auth/hosted-clients.ts";
 import { auth } from "./auth/instance.ts";
 import { pruneAuthData } from "./auth/maintenance.ts";
 import { AUTH_BASE_PATH, VERSION } from "./config.ts";
@@ -74,7 +75,8 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   if (pathname === "/health") {
     return json({ status: "ok", version: VERSION });
@@ -120,6 +122,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (pathname === "/sign-in-failed") {
     return renderSignInFailed(request);
   }
+
+  const clientDocument = hostedClientDocument(url);
+  if (clientDocument) return clientDocument;
 
   // Static pages normally match before the Worker runs; this fallback covers
   // direct invocations (tests, service bindings) and gives one 404 shape.

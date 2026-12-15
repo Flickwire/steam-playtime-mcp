@@ -100,9 +100,9 @@ export async function finishForget(request: Request, deps: ForgetDeps): Promise<
     deleted ? "Deleted" : "Nothing to delete",
     deleted
       ? `<h1>Your data has been deleted</h1>
-<p>Playlog no longer holds your SteamID, your connection to Claude, or any cached play history.
-Claude can't use Playlog for this Steam account until you connect it again.</p>
-<p>Nothing on Steam has changed. You can also remove the connector from Claude's settings.</p>`
+<p>Playlog no longer holds your SteamID, your connections to Claude or other apps, or any cached play history.
+None of them can use Playlog for this Steam account until you connect it again.</p>
+<p>Nothing on Steam has changed. You can also remove Playlog from each app's settings.</p>`
       : `<h1>There was nothing to delete</h1>
 <p>Playlog holds no data for this Steam account. Any cached play history has been cleared.</p>`,
   );

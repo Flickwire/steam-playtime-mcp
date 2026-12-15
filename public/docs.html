@@ -50,6 +50,7 @@
       account you are. You then see a consent page naming the app asking for access. Approve it, and Claude
       can use the tools below.
     </p>
+    <p>Not using Claude? See <a href="#other-apps">Cursor and Gemini</a>.</p>
 
     <h2>3. Ask for recommendations</h2>
     <ul>
@@ -59,6 +60,94 @@
       <li>"What's on sale on my wishlist, and which of those would I actually play?"</li>
       <li>"I loved the games I've played most recently. Find similar ones on sale."</li>
     </ul>
+
+    <h2 id="other-apps">Using Cursor or Gemini instead</h2>
+    <p>
+      Playlog works with other apps that support remote MCP servers. Do step 1 first, then follow the steps
+      for your app. Each one sends you to Steam to sign in and then to Playlog's consent page, as Claude does.
+    </p>
+
+    <h3 id="cursor">Cursor</h3>
+    <ol>
+      <li>
+        Add this to <code>~/.cursor/mcp.json</code>, or to <code>.cursor/mcp.json</code> in one project:
+        <pre id="cursor-config"><code>{
+  "mcpServers": {
+    "playlog": {
+      "url": "https://playlog.blueskye.co.uk/mcp",
+      "auth": {
+        "CLIENT_ID": "https://cursor.com/oauth/mcp-client.json"
+      }
+    }
+  }
+}</code></pre>
+      </li>
+      <li>In Cursor's MCP settings, find playlog and choose <strong>Connect</strong>.</li>
+      <li>Sign in through Steam and choose <strong>Allow</strong>.</li>
+    </ol>
+    <p class="muted">
+      The client ID is the address of Cursor's own public details, not a secret. Without it, Cursor tries to
+      register itself, which Playlog doesn't offer. If sign-in fails with an invalid redirect, update Cursor:
+      older versions return to a <code>cursor://</code> address that those details don't list. Sign-in also
+      needs port 8787 on your computer to be free.
+    </p>
+
+    <h3 id="antigravity">Google Antigravity</h3>
+    <p>Needs version 2.6.0 or later of the app, CLI or IDE. Remote Agents can't connect.</p>
+    <ol>
+      <li>
+        Add this to <code>~/.gemini/config/mcp_config.json</code>:
+        <pre id="antigravity-config"><code>{
+  "mcpServers": {
+    "playlog": {
+      "serverUrl": "https://playlog.blueskye.co.uk/mcp"
+    }
+  }
+}</code></pre>
+        or, with the CLI, run <code>agy mcp add playlog https://playlog.blueskye.co.uk/mcp</code>.
+      </li>
+      <li>
+        Choose <strong>Authenticate</strong> next to playlog in the MCP server list. In the CLI, run
+        <code>/mcp</code> and select it first.
+      </li>
+      <li>Sign in through Steam, choose <strong>Allow</strong>, then paste the code you're given back in.</li>
+    </ol>
+
+    <h3 id="gemini-cli">Gemini CLI</h3>
+    <p>
+      Google has moved personal accounts from Gemini CLI to Antigravity. These steps are for people who still
+      have Gemini CLI through work or a paid API key.
+    </p>
+    <ol>
+      <li>
+        Add this to <code>~/.gemini/settings.json</code>:
+        <pre id="gemini-cli-config"><code>{
+  "mcpServers": {
+    "playlog": {
+      "httpUrl": "https://playlog.blueskye.co.uk/mcp",
+      "oauth": {
+        "enabled": true,
+        "clientId": "https://playlog.blueskye.co.uk/clients/gemini-cli.json"
+      }
+    }
+  }
+}</code></pre>
+      </li>
+      <li>Start Gemini CLI and run <code>/mcp auth playlog</code>.</li>
+      <li>Sign in through Steam and choose <strong>Allow</strong>.</li>
+    </ol>
+    <p class="muted">
+      Gemini CLI has no public details of its own, so Playlog publishes them at that address. The browser has
+      to be on the same computer as Gemini CLI, so this doesn't work over SSH.
+    </p>
+
+    <h3 id="gemini-app">The Gemini app</h3>
+    <p>
+      Google offers custom apps only to adults in the US with a personal account, in English. We haven't been
+      able to test Playlog there. To try it, open Settings on gemini.google.com, then Connected Apps, add a
+      custom app with the URL <code>https://playlog.blueskye.co.uk/mcp</code>, and leave the advanced fields
+      empty. <a href="#support">Tell us</a> how it goes.
+    </p>
 
     <h2 id="tools">Tools</h2>
     <p>
@@ -133,7 +222,7 @@
       </li>
       <li>
         <strong>"This Playlog connection doesn't include your wishlist"</strong>: you connected before Playlog
-        could read wishlists, or approved a request without it. Disconnect and reconnect Playlog in Claude.
+        could read wishlists, or approved a request without it. Disconnect and reconnect Playlog in your app.
       </li>
       <li>
         <strong>Your wishlist comes back empty</strong>: check that My profile and Game details are both

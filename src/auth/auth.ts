@@ -5,6 +5,7 @@ import type { BetterAuthOptions } from "better-auth";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { AUTH_BASE_PATH, MCP_RESOURCE, MCP_SCOPES, PUBLIC_ORIGIN, TOKEN_LIFETIMES } from "../config.ts";
+import { hostedClientDocument } from "./hosted-clients.ts";
 import { authLogger } from "./logger.ts";
 import { steamSignIn } from "./steam-plugin.ts";
 
@@ -62,7 +63,9 @@ export function authOptions(deps: AuthDependencies) {
         metadataProfile: "mcp-2026-07-28",
         // Workers cannot reach private networks, so a plain fetch is SSRF-safe here.
         // Redirects are refused and slow hosts time out.
-        fetchClientMetadataResource: (input, init) =>
+        // Documents Playlog publishes itself are answered here: a Worker can't count on reaching its own domain.
+        fetchClientMetadataResource: async (input, init) =>
+          hostedClientDocument(new URL(input instanceof Request ? input.url : input)) ??
           outbound(input, {
             ...init,
             redirect: "manual",

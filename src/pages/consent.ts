@@ -1,4 +1,5 @@
 import type { Auth } from "../auth/auth.ts";
+import { hostedClientName } from "../auth/hosted-clients.ts";
 import { AUTH_BASE_PATH, PUBLIC_ORIGIN, WISHLIST_SCOPE } from "../config.ts";
 import { escapeHtml, isSameOriginPost, page } from "./html.ts";
 
@@ -12,15 +13,25 @@ import { escapeHtml, isSameOriginPost, page } from "./html.ts";
  * it, and the Origin header must be our own.
  */
 
-/** A readable name for the client: the host of a Client ID Metadata Document URL, else the raw ID. */
+/**
+ * A readable name for the client: the host of a Client ID Metadata Document URL, else the raw ID.
+ * A document Playlog hosts for another app goes by that app's name, not by Playlog's own host.
+ */
 function describeClient(clientId: string): string {
   try {
     const url = new URL(clientId);
-    if (url.protocol === "https:") return url.host;
+    if (url.protocol === "https:") return hostedClientName(url) ?? url.host;
   } catch {
     // Not a URL: a pre-registered or dynamically registered client ID.
   }
   return clientId;
+}
+
+/** The origin of a loopback redirect (an app on the user's own computer), e.g. "http://localhost:8787". */
+function loopbackOrigin(redirectUri: string | null): string | undefined {
+  if (!redirectUri || !URL.canParse(redirectUri)) return undefined;
+  const { protocol, hostname, origin } = new URL(redirectUri);
+  return protocol === "http:" && (hostname === "localhost" || hostname === "127.0.0.1") ? origin : undefined;
 }
 
 export async function renderConsent(request: Request, auth: Auth): Promise<Response> {
@@ -28,7 +39,7 @@ export async function renderConsent(request: Request, auth: Auth): Promise<Respo
   if (!session) {
     return page(
       "Session expired",
-      "<h1>Your sign-in has expired</h1><p>Go back to Claude and connect Playlog for Steam again.</p>",
+      "<h1>Your sign-in has expired</h1><p>Go back to the app you came from and connect Playlog for Steam again.</p>",
       401,
     );
   }
@@ -36,7 +47,11 @@ export async function renderConsent(request: Request, auth: Auth): Promise<Respo
   const query = new URL(request.url).searchParams;
   const clientId = query.get("client_id");
   if (!clientId || !query.has("sig")) {
-    return page("Invalid request", "<h1>This link is not valid</h1><p>Start again from Claude.</p>", 400);
+    return page(
+      "Invalid request",
+      "<h1>This link is not valid</h1><p>Start again from the app you want to connect.</p>",
+      400,
+    );
   }
 
   const client = escapeHtml(describeClient(clientId));
@@ -54,19 +69,29 @@ export async function renderConsent(request: Request, auth: Auth): Promise<Respo
 <div class="actions"><button class="primary" type="submit" name="decision" value="allow">Allow</button>
 <button type="submit" name="decision" value="deny">Deny</button></div>
 </form>`,
+    200,
+    loopbackOrigin(query.get("redirect_uri")),
   );
 }
 
 export async function submitConsent(request: Request, auth: Auth): Promise<Response> {
   if (!isSameOriginPost(request)) {
-    return page("Request blocked", "<h1>Request blocked</h1><p>Start again from Claude.</p>", 403);
+    return page(
+      "Request blocked",
+      "<h1>Request blocked</h1><p>Start again from the app you want to connect.</p>",
+      403,
+    );
   }
 
   const form = await request.formData();
   const decision = form.get("decision");
   const oauthQuery = form.get("oauth_query");
   if ((decision !== "allow" && decision !== "deny") || typeof oauthQuery !== "string") {
-    return page("Invalid request", "<h1>This form is not valid</h1><p>Start again from Claude.</p>", 400);
+    return page(
+      "Invalid request",
+      "<h1>This form is not valid</h1><p>Start again from the app you want to connect.</p>",
+      400,
+    );
   }
 
   const response = await auth.handler(
@@ -90,7 +115,7 @@ export async function submitConsent(request: Request, auth: Auth): Promise<Respo
   if (!response.ok || !url) {
     return page(
       "Something went wrong",
-      "<h1>Something went wrong</h1><p>Your answer could not be saved. Go back to Claude and try connecting again.</p>",
+      "<h1>Something went wrong</h1><p>Your answer could not be saved. Go back to the app you came from and try connecting again.</p>",
       response.ok ? 502 : response.status,
     );
   }

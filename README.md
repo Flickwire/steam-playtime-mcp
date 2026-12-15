@@ -15,7 +15,8 @@ recommend games you'll actually enjoy.
    `https://playlog.blueskye.co.uk/mcp`, then sign in through Steam and approve access.
 3. Ask something like "Look at my Steam history and suggest three games I'd enjoy next."
 
-The [docs page](https://playlog.blueskye.co.uk/docs) covers limits and troubleshooting. To delete your
+For Cursor and Google's Gemini tools, see [other apps](https://playlog.blueskye.co.uk/docs#other-apps). The
+[docs page](https://playlog.blueskye.co.uk/docs) also covers limits and troubleshooting. To delete your
 data at any time, use [Forget me](https://playlog.blueskye.co.uk/forget).
 
 ## What it reads
@@ -143,8 +144,23 @@ migration. CI fails if either is out of date.
 4. The browser returns to `authorize`, which shows `/consent`. Approving issues a code; Claude
    exchanges it for a one-hour, audience-bound JWT and a rotating refresh token.
 
-Tests run this flow with the client metadata of both Claude (hosted callback) and Claude Code
-(loopback redirect on any port).
+Tests run this flow with the client metadata of Claude (hosted callback), Claude Code (loopback redirect
+on any port), Cursor, Google Antigravity and Gemini CLI.
+
+### Other apps
+
+There is no dynamic client registration, so an app needs a Client ID Metadata Document: its own, or one
+Playlog hosts for it. [The docs page](https://playlog.blueskye.co.uk/docs#other-apps) has the setup steps.
+
+| App                | Client ID                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Cursor             | Its own document, set by hand in `mcp.json`; Cursor doesn't officially send it by itself yet           |
+| Google Antigravity | Its own document, sent automatically (2.6.0 or later)                                                  |
+| Gemini CLI         | `/clients/gemini-cli.json`, hosted here (`src/auth/hosted-clients.ts`), set by hand in `settings.json` |
+| Gemini app         | Reported to send its own document; untested, as Google limits custom apps to the US                    |
+
+The consent page's CSP must name a loopback client's origin in `form-action`: Chrome applies that rule to
+the redirect after the form is sent, and otherwise Allow does nothing.
 
 | Token              | Lifetime                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------- |

@@ -97,9 +97,9 @@ export const MESSAGES: Record<Exclude<ToolOutcome, "ok">, string> = {
   invalid_cursor:
     "That cursor has expired or belongs to a different query. Call the tool again without a cursor.",
   not_connected:
-    "This Playlog connection's data was deleted. Disconnect and reconnect Playlog in Claude to use it again.",
+    "This Playlog connection's data was deleted. Disconnect and reconnect Playlog in this app to use it again.",
   wishlist_not_granted:
-    "This Playlog connection doesn't include your wishlist. To add it, disconnect and reconnect Playlog in Claude, then approve wishlist access. The other Playlog tools still work.",
+    "This Playlog connection doesn't include your wishlist. To add it, disconnect and reconnect Playlog in this app, then approve wishlist access. The other Playlog tools still work.",
   internal_error: "Something went wrong in Playlog. The error has been logged; try again later.",
 };
 

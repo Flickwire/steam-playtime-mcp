@@ -13,6 +13,14 @@ const ESCAPES: Record<string, string> = {
 export const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 
+/**
+ * form-action must allow https: because the consent answer redirects to the client.
+ * Chrome applies it to redirects too, so a client on the user's own computer needs
+ * its loopback origin added.
+ */
+const contentSecurityPolicy = (formTarget?: string): string =>
+  `default-src 'none'; style-src 'self'; form-action 'self' https:${formTarget ? ` ${formTarget}` : ""}; frame-ancestors 'none'; base-uri 'none'`;
+
 const SECURITY_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
@@ -21,12 +29,10 @@ const SECURITY_HEADERS = {
   // Other sites (Steam, Claude, clients) still get no referrer.
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
-  // form-action must allow https: because the consent answer redirects to the client.
-  "content-security-policy":
-    "default-src 'none'; style-src 'self'; form-action 'self' https:; frame-ancestors 'none'; base-uri 'none'",
 };
 
-export function page(title: string, body: string, status = 200): Response {
+/** `formTarget` is one more origin the page's form may lead to, beyond this site and https. */
+export function page(title: string, body: string, status = 200, formTarget?: string): Response {
   const html = `<!doctype html>
 <html lang="en-GB">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +41,10 @@ export function page(title: string, body: string, status = 200): Response {
 ${body}
 <footer>Playlog for Steam is not affiliated with Valve. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.</footer>
 </body></html>`;
-  return new Response(html, { status, headers: SECURITY_HEADERS });
+  return new Response(html, {
+    status,
+    headers: { ...SECURITY_HEADERS, "content-security-policy": contentSecurityPolicy(formTarget) },
+  });
 }
 
 /**

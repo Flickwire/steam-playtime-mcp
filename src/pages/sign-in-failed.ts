@@ -6,7 +6,7 @@ const MESSAGES: Record<string, string> = {
   steam_unavailable: "Steam didn't respond. Please try again in a few minutes.",
   verification_failed: "Steam couldn't confirm the sign-in. Please try again.",
   invalid_assertion: "Steam's answer didn't check out, so you weren't signed in. Please try again.",
-  invalid_request: "The sign-in link wasn't valid. Please start again from Claude.",
+  invalid_request: "The sign-in link wasn't valid. Please start again from the app you want to connect.",
   server_error: "Something went wrong on our side. Please try again.",
 };
 

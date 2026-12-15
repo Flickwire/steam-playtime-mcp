@@ -217,8 +217,10 @@ version that is live. One-time setup:
    (generate the secret with `openssl rand -base64 32`).
 3. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets on the `production` environment
    in GitHub.
-4. Optional, for the daily roll-up: set `ANALYTICS_ACCOUNT_ID` in `wrangler.jsonc` and
-   `npx wrangler secret put ANALYTICS_API_TOKEN` (an API token with Account Analytics: Read).
+4. For the daily roll-up, give that API token **Account Analytics: Read**. The workflow passes the
+   token and account ID to the Worker as `ANALYTICS_API_TOKEN` and `ANALYTICS_ACCOUNT_ID`, so the
+   running Worker holds the deploy token. A manual `npm run deploy` clears the account ID, and the
+   roll-up then falls back to `error_log` until the next tagged deploy.
 5. In the Cloudflare dashboard, turn on alerts for this Worker's errors (which include the daily
    job's `alert` lines) and for CPU-limit exceeded.
 6. Set up the contact address `playlog@blueskye.co.uk` (for example with Cloudflare Email Routing).

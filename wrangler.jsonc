@@ -41,15 +41,16 @@
   "triggers": { "crons": ["17 3 * * *"] },
 
   // The daily roll-up reads Analytics Engine through Cloudflare's SQL API when both of these
-  // are set; otherwise it summarises D1's error_log only.
-  //   ANALYTICS_ACCOUNT_ID  (var)     the Cloudflare account ID
-  //   ANALYTICS_API_TOKEN   (secret)  an API token with "Account Analytics: Read"
+  // are set; otherwise it summarises D1's error_log only. The deploy workflow sets both, from the
+  // CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets in GitHub.
+  //   ANALYTICS_ACCOUNT_ID  (var)     the Cloudflare account ID; empty here, so local runs skip it
+  //   ANALYTICS_API_TOKEN   (secret)  the deploy token, which needs "Account Analytics: Read"
   "vars": { "ANALYTICS_ACCOUNT_ID": "" },
 
   // Set with `npx wrangler secret put <NAME>`; never committed.
   //   STEAM_API_KEY        Steam Web API key, registered to playlog.blueskye.co.uk
   //   BETTER_AUTH_SECRET   32+ random bytes, used to sign sessions and state cookies
-  //   ANALYTICS_API_TOKEN  optional, see "vars" above
+  //   ANALYTICS_API_TOKEN  set by the deploy workflow, see "vars" above
   "secrets": { "required": ["STEAM_API_KEY", "BETTER_AUTH_SECRET"] },
 
   // Only the Worker's own log lines (src/monitoring/telemetry.ts). Cloudflare's automatic

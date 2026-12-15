@@ -16,13 +16,13 @@
     </nav>
 
     <h1>Privacy policy</h1>
-    <p class="muted">Last updated 14 December 2026</p>
+    <p class="muted">Last updated 15 December 2026</p>
 
     <p>
-      Playlog for Steam reads your Steam play history so Claude can recommend games, and keeps as little as it
-      can. In short: the only thing about you it stores is your SteamID, with the record of your connection to
-      Claude, and only while you're connected; it keeps your play history for at most 15 minutes; and it never
-      sells or shares anything.
+      Playlog for Steam reads your Steam play history and wishlist so Claude can recommend games, and keeps as
+      little as it can. In short: the only thing about you it stores is your SteamID, with the record of your
+      connection to Claude, and only while you're connected; it keeps your play history for at most 15 minutes
+      and your wishlist not at all; and it never sells or shares anything.
     </p>
 
     <h2 id="who">Who runs it</h2>
@@ -66,7 +66,22 @@
           <td>Cache: up to 15 minutes</td>
         </tr>
         <tr>
-          <td>Public store details for games Claude asks about (genres, release date, description)</td>
+          <td>
+            For each game on your wishlist: its app ID, the date you added it and your ranking. Only if you
+            approved wishlist access when you connected
+          </td>
+          <td>Steam's Web API, each time Claude uses the wishlist tool</td>
+          <td>
+            Sent to Claude as the tool's answer, with public store details such as price and reviews. Claude
+            may pass a country code so prices are local; Playlog sends it to Steam and doesn't keep it
+          </td>
+          <td>Not kept</td>
+        </tr>
+        <tr>
+          <td>
+            Public store details for games Claude asks about (genres, release date, description), and Steam's
+            list of tag names
+          </td>
           <td>Steam's store</td>
           <td>Cached; contains nothing about you</td>
           <td>Up to 24 hours</td>
@@ -104,8 +119,8 @@
     </table>
     <p>
       Playlog never asks for or sees your Steam password. It does not read your name, avatar, country,
-      friends, achievements, wishlist, inventory, reviews or anything else on your profile, and it has no
-      access to games you've marked as private on Steam.
+      friends, achievements, inventory, reviews or anything else on your profile, and it has no access to
+      games you've marked as private on Steam.
     </p>
 
     <h2 id="claude">What Claude receives</h2>
@@ -117,11 +132,11 @@
 
     <h2 id="why">Why it's used, and the legal basis</h2>
     <p>
-      The data is used only to provide the service you ask for: letting Claude read your play history to
-      recommend games. Under UK data protection law, the basis is that this processing is necessary to provide
-      that service to you. The logs are kept under legitimate interests, to keep the service secure and
-      working. There is no advertising, profiling, tracking or analytics script, and nothing is sold or shared
-      with anyone for their own use.
+      The data is used only to provide the service you ask for: letting Claude read your play history and
+      wishlist to recommend games. Under UK data protection law, the basis is that this processing is
+      necessary to provide that service to you. The logs are kept under legitimate interests, to keep the
+      service secure and working. There is no advertising, profiling, tracking or analytics script, and
+      nothing is sold or shared with anyone for their own use.
     </p>
 
     <h2 id="processors">Who else handles it</h2>
@@ -131,8 +146,8 @@
         network, so data may be processed outside the UK, under Cloudflare's data processing terms.
       </li>
       <li>
-        <strong>Valve (Steam)</strong> is where your play history comes from. Steam sees that Playlog asked
-        for your library, as with any app using Steam's Web API.
+        <strong>Valve (Steam)</strong> is where your play history and wishlist come from. Steam sees that
+        Playlog asked for them, as with any app using Steam's Web API.
       </li>
     </ul>
 

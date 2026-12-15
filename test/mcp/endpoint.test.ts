@@ -8,18 +8,25 @@ import { ownedKey } from "../../src/steam/cache.ts";
 import storeHades from "../fixtures/appdetails-1145360.json";
 import ownedGames from "../fixtures/owned-games.json";
 import ownedPrivate from "../fixtures/owned-private.json";
-import { STEAM_ID, fakeOAuthPeers, issueTokens } from "../support/oauth.ts";
+import tagList from "../fixtures/tag-list.json";
+import wishlist from "../fixtures/wishlist.json";
+import { SCOPES_BEFORE_WISHLIST, STEAM_ID, fakeOAuthPeers, issueTokens } from "../support/oauth.ts";
 
 /** The MCP endpoint end to end: real tokens from the sign-in flow, Steam faked at the fetch boundary. */
 
 const MCP_URL = `${PUBLIC_ORIGIN}/mcp`;
-let steam = { owned: ownedGames as unknown, ownedCalls: 0 };
+let steam = { owned: ownedGames as unknown, ownedCalls: 0, wishlistCalls: [] as URL[] };
 
 beforeEach(async () => {
-  steam = { owned: ownedGames, ownedCalls: 0 };
+  steam = { owned: ownedGames, ownedCalls: 0, wishlistCalls: [] };
   // The owned-games cache would otherwise carry over between tests.
   await caches.default.delete(await ownedKey(STEAM_ID));
   fakeOAuthPeers((url) => {
+    if (url.pathname.startsWith("/IWishlistService/")) {
+      steam.wishlistCalls.push(url);
+      return Response.json(wishlist);
+    }
+    if (url.pathname.startsWith("/IStoreService/GetTagList/")) return Response.json(tagList);
     if (url.hostname === "api.steampowered.com") {
       steam.ownedCalls += 1;
       return Response.json(steam.owned);
@@ -55,6 +62,12 @@ const Summary = z.object({
   most_played: z.array(Game),
 });
 const Page = z.object({ games: z.array(Game), next_cursor: z.string().nullable() });
+const Wishlist = z.object({
+  country: z.string(),
+  total_matching: z.number(),
+  items: z.array(z.object({ name: z.string(), tags: z.array(z.string()).optional() })),
+  next_cursor: z.string().nullable(),
+});
 const Store = z.object({ apps: z.array(z.record(z.string(), z.unknown())) });
 
 const textOf = (result: unknown): string =>
@@ -99,6 +112,8 @@ describe("access control", () => {
     expect(response.status).toBe(401);
     const challenge = response.headers.get("www-authenticate") ?? "";
     const metadataUrl = /resource_metadata="([^"]+)"/.exec(challenge)?.[1] ?? "";
+    // Clients ask for exactly these scopes, so the wishlist has to be named here.
+    expect(challenge).toContain('scope="playlog:read playlog:wishlist"');
     expect(metadataUrl).toBe(`${PUBLIC_ORIGIN}/.well-known/oauth-protected-resource/mcp`);
 
     // The URL the challenge names must resolve to this resource's metadata.
@@ -132,13 +147,14 @@ describe("access control", () => {
 });
 
 describe("tools", () => {
-  it("lists three read-only tools with titles, over the 2026-07-28 protocol", async () => {
+  it("lists four read-only tools with titles, over the 2026-07-28 protocol", async () => {
     const client = await connect((await issueTokens()).access_token);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
       "get_play_summary",
       "get_store_details",
       "list_my_games",
+      "list_my_wishlist",
     ]);
     for (const tool of tools) {
       expect(tool.title).toEqual(expect.any(String));
@@ -192,6 +208,37 @@ describe("tools", () => {
       expect.objectContaining({ appid: 1145360, name: "Hades", genres: ["Action", "Indie", "RPG"] }),
       { appid: 42, error: "not_found" },
     ]);
+  });
+
+  it("reads the wishlist of the signed-in user, without the API key", async () => {
+    const client = await connect((await issueTokens()).access_token);
+    const first = await callJson(Wishlist, client, "list_my_wishlist", { country: "gb", limit: 2 });
+    expect(first).toMatchObject({ country: "GB", total_matching: 9 });
+    expect(first.items.map((item) => item.name)).toEqual(["Harbour Ledger", "Permit Office"]);
+    expect(first.items[0]?.tags).toEqual(["Simulation", "Strategy"]);
+    expect(JSON.stringify(first)).not.toContain(STEAM_ID);
+    expect(steam.wishlistCalls[0]?.searchParams.has("key")).toBe(false);
+
+    const next = { country: "GB", limit: 2, cursor: first.next_cursor };
+    const second = await callJson(Wishlist, client, "list_my_wishlist", next);
+    expect(second.items.map((item) => item.name)).toEqual(["Cannon Bunker", "Night Freight"]);
+
+    const replayed = await client.callTool({
+      name: "list_my_wishlist",
+      arguments: { ...next, country: "US" },
+    });
+    expect(textOf(replayed)).toBe(MESSAGES.invalid_cursor);
+  });
+
+  it("keeps the wishlist from connections approved before it existed, and says how to add it", async () => {
+    const client = await connect((await issueTokens(SCOPES_BEFORE_WISHLIST)).access_token);
+    const result = await client.callTool({ name: "list_my_wishlist", arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe(MESSAGES.wishlist_not_granted);
+    expect(steam.wishlistCalls).toHaveLength(0);
+
+    const summary = await callJson(Summary, client, "get_play_summary");
+    expect(summary.counts.owned).toBe(6);
   });
 
   it("tells the user how to fix a private profile, and logs it without the SteamID", async () => {

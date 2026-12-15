@@ -17,13 +17,13 @@
 
     <h1>Using Playlog for Steam</h1>
     <p>
-      Playlog gives Claude read-only access to your own Steam library and play history, so it can recommend
-      games based on what you actually play. Setup takes about two minutes.
+      Playlog gives Claude read-only access to your own Steam library, play history and wishlist, so it can
+      recommend games based on what you actually play. Setup takes about two minutes.
     </p>
 
     <h2 id="setup">1. Make your game details public on Steam</h2>
     <p>
-      Steam only shares play history that your privacy settings allow. Open
+      Steam only shares the play history and wishlist that your privacy settings allow. Open
       <a href="https://steamcommunity.com/my/edit/settings">Steam's privacy settings</a> and check three
       things:
     </p>
@@ -31,7 +31,7 @@
       <li>
         <strong>My profile</strong> is Public. Game details can never be more visible than your profile.
       </li>
-      <li><strong>Game details</strong> is Public.</li>
+      <li><strong>Game details</strong> is Public. This covers your wishlist too.</li>
       <li>
         <strong>Always keep my total playtime private</strong> is <em>unticked</em>. If it is ticked, Steam
         hides your hours and Playlog sees every game as unplayed.
@@ -56,12 +56,13 @@
       <li>"Look at my Steam history and suggest three games I'd enjoy next."</li>
       <li>"What have I bought and never played that suits my tastes?"</li>
       <li>"Which games did I drop quickly? Is there a pattern?"</li>
+      <li>"What's on sale on my wishlist, and which of those would I actually play?"</li>
       <li>"I loved the games I've played most recently. Find similar ones on sale."</li>
     </ul>
 
     <h2 id="tools">Tools</h2>
     <p>
-      All three tools are read-only, and none of them takes a SteamID: the account is always the one that
+      All four tools are read-only, and none of them takes a SteamID: the account is always the one that
       signed in.
     </p>
     <table>
@@ -89,6 +90,14 @@
           </td>
         </tr>
         <tr>
+          <td><code>list_my_wishlist</code></td>
+          <td>
+            One row per wishlisted game: your ranking, date added, release date, player tags, review summary
+            and price. Sort by rank, recently added, discount, price, release date, reviews or name; show only
+            games on sale, already released or with a demo; up to 100 rows per page.
+          </td>
+        </tr>
+        <tr>
           <td><code>get_store_details</code></td>
           <td>
             Public store details for up to 10 games: genres, categories, release date, short description and
@@ -101,6 +110,10 @@
     <h2 id="limits">Limits</h2>
     <ul>
       <li>Play history can be up to 15 minutes old: Steam's answer is cached for that long.</li>
+      <li>
+        Your wishlist is read fresh each time. Prices are in US dollars unless Claude knows your country, so
+        mention it if you see the wrong currency.
+      </li>
       <li>Each connection can make 30 tool calls a minute. Claude is told to wait if it goes over.</li>
       <li>
         Steam doesn't record sessions or purchase dates, so Playlog can't tell when you bought a game or how
@@ -114,6 +127,14 @@
       <li>
         <strong>"Your Steam game details are private"</strong>: change the settings in step 1, then ask again.
         No reconnecting needed.
+      </li>
+      <li>
+        <strong>"This Playlog connection doesn't include your wishlist"</strong>: you connected before Playlog
+        could read wishlists, or approved a request without it. Disconnect and reconnect Playlog in Claude.
+      </li>
+      <li>
+        <strong>Your wishlist comes back empty</strong>: check that My profile and Game details are both
+        Public. Steam gives the same answer for a private wishlist and an empty one.
       </li>
       <li><strong>Every game shows 0 hours</strong>: untick "Always keep my total playtime private".</li>
       <li><strong>Sign-in fails</strong>: try again, and finish the Steam step within 10 minutes.</li>

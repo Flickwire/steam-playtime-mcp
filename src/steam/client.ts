@@ -3,6 +3,7 @@ import {
   OWNED_TTL_SECONDS,
   STORE_NOT_FOUND_TTL_SECONDS,
   STORE_TTL_SECONDS,
+  TAG_NAMES_KEY,
   ownedKey,
   storeKey,
 } from "./cache.ts";
@@ -12,6 +13,8 @@ import type { OwnedLibrary } from "./owned.ts";
 import { readCachedLibrary, trimOwnedGames } from "./owned.ts";
 import type { StoreDetails, StoreResult } from "./store.ts";
 import { MAX_STORE_APPIDS, trimAppDetails } from "./store.ts";
+import type { TagNames, WishlistPage, WishlistQuery } from "./wishlist.ts";
+import { isFiltered, trimTagNames, trimWishlist, trimWishlistCount, wishlistRequest } from "./wishlist.ts";
 
 export interface SteamClientOptions {
   apiKey: string;
@@ -25,6 +28,9 @@ export interface SteamClientOptions {
 }
 
 const OWNED_GAMES_URL = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/";
+const WISHLIST_URL = "https://api.steampowered.com/IWishlistService/GetWishlistSortedFiltered/v1/";
+const WISHLIST_COUNT_URL = "https://api.steampowered.com/IWishlistService/GetWishlistItemCount/v1/";
+const TAG_LIST_URL = "https://api.steampowered.com/IStoreService/GetTagList/v1/";
 const APP_DETAILS_URL = "https://store.steampowered.com/api/appdetails";
 const STEAM_ID = /^\d{17}$/;
 const DEFAULT_TIMEOUT_MS = 8_000;
@@ -80,6 +86,53 @@ export class SteamClient {
     const library = await this.#call("steam_api", url, (body) => trimOwnedGames(body, this.#now()));
     this.#waitUntil(this.#cache.put(key, library, OWNED_TTL_SECONDS));
     return library;
+  }
+
+  /**
+   * One page of the signed-in user's wishlist. Never cached, and sent without the
+   * API key. `visible` is false when Steam shows no wishlist at all: it is either
+   * empty or private, and Steam doesn't say which.
+   */
+  async getWishlist(steamId: string, query: WishlistQuery): Promise<WishlistPage & { visible: boolean }> {
+    if (!STEAM_ID.test(steamId)) throw new TypeError("steamId must be a 17-digit SteamID64");
+
+    const url = new URL(WISHLIST_URL);
+    url.search = new URLSearchParams({ input_json: wishlistRequest(steamId, query) }).toString();
+    const page = await this.#call("public_api", url, (body) => trimWishlist(body, query));
+    if (page.totalMatching > 0) return { ...page, visible: true };
+    if (!isFiltered(query)) return { ...page, visible: false };
+
+    // Nothing matched the filters, which looks the same as a private wishlist: ask for the size.
+    const countUrl = new URL(WISHLIST_COUNT_URL);
+    countUrl.search = new URLSearchParams({ steamid: steamId }).toString();
+    const count = await this.#call("public_api", countUrl, trimWishlistCount);
+    return { ...page, visible: count > 0 };
+  }
+
+  /** Names for store tag IDs, cached for a day. Tags are a bonus, so a failure gives an empty map. */
+  async getTagNames(): Promise<TagNames> {
+    const started = this.#now();
+    const cached = await this.#cache.get<TagNames>(TAG_NAMES_KEY);
+    if (cached) {
+      this.#observe({
+        upstream: "public_api",
+        outcome: "cache_hit",
+        status: null,
+        latencyMs: this.#now() - started,
+      });
+      return cached;
+    }
+
+    const url = new URL(TAG_LIST_URL);
+    url.search = new URLSearchParams({ language: "english" }).toString();
+    try {
+      const names = await this.#call("public_api", url, trimTagNames);
+      this.#waitUntil(this.#cache.put(TAG_NAMES_KEY, names, STORE_TTL_SECONDS));
+      return names;
+    } catch (error) {
+      if (error instanceof SteamError) return {};
+      throw error;
+    }
   }
 
   /** Public store details for up to 10 apps; each result succeeds or fails on its own. */
@@ -174,8 +227,12 @@ export class SteamClient {
 
 function statusToCode(upstream: Upstream, status: number): SteamError["code"] {
   if (status === 429) return "rate_limited";
-  // The store answers throttled IPs with 403; the Web API uses 401/403 for a bad key.
-  if (status === 401 || status === 403) return upstream === "store" ? "rate_limited" : "key_rejected";
+  if (status === 401 || status === 403) {
+    // The store answers throttled IPs with 403; the Web API uses 401/403 for a bad key,
+    // and for a method that has stopped accepting calls without one.
+    if (upstream === "store") return "rate_limited";
+    return upstream === "steam_api" ? "key_rejected" : "bad_response";
+  }
   if (status >= 500) return "steam_unavailable";
   return "bad_response";
 }

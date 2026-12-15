@@ -1,5 +1,6 @@
 import type { SteamErrorCode } from "./errors.ts";
 import { SteamError } from "./errors.ts";
+import { isRecord } from "./json.ts";
 import { cleanText, htmlToText } from "./sanitise.ts";
 
 /** Public store facts for one app. No user data. */
@@ -23,9 +24,6 @@ export type StoreResult =
 
 export const MAX_STORE_APPIDS = 10;
 const MAX_DESCRIPTION_LENGTH = 500;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const descriptions = (value: unknown, max: number): string[] => {
   if (!Array.isArray(value)) return [];

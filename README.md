@@ -1,8 +1,8 @@
 # Playlog for Steam
 
 A read-only [MCP](https://modelcontextprotocol.io) connector that gives Claude your own Steam play
-history (what you own, how long you've played each game, and how recently) so it can recommend
-games you'll actually enjoy.
+history (what you own, how long you've played each game, and how recently) and your wishlist, so it can
+recommend games you'll actually enjoy.
 
 > **Status:** live at [playlog.blueskye.co.uk](https://playlog.blueskye.co.uk). Add it to Claude as a
 > custom connector.
@@ -28,16 +28,20 @@ Only the signed-in user's own data, via Steam's official Web API:
 | Total minutes played, minutes in the last 2 weeks | same                           |
 | Last played date                                  | same                           |
 
-Plus public store details (genres, categories, release date) for games Claude asks about. Nothing
-else: no friends, achievements, wishlist, inventory or profile details.
+With the separate `playlog:wishlist` permission, also the wishlist: each game's app ID, rank and date
+added, from `IWishlistService/GetWishlistSortedFiltered`. That call is made without Playlog's API key.
+
+Plus public store details (genres, tags, categories, release date, reviews, price) for those games and
+others Claude asks about. Nothing else: no friends, achievements, inventory or profile details.
 
 ## Tools
 
-| Tool                | What it returns                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `get_play_summary`  | Library shape in one call: counts, hours, and up to 15 games each for five lists (below)                         |
-| `list_my_games`     | Per-game hours and last-played dates; sort by recent, most or least played, or name; filter; 1–200 rows per page |
-| `get_store_details` | Public store details (genres, categories, release date, description) for 1–10 app IDs                            |
+| Tool                | What it returns                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `get_play_summary`  | Library shape in one call: counts, hours, and up to 15 games each for five lists (below)                                                               |
+| `list_my_games`     | Per-game hours and last-played dates; sort by recent, most or least played, or name; filter; 1–200 rows per page                                       |
+| `list_my_wishlist`  | Wishlisted games with rank, date added, release date, tags, reviews and local price; sort, filter (on sale, released, has a demo); 1–100 rows per page |
+| `get_store_details` | Public store details (genres, categories, release date, description) for 1–10 app IDs                                                                  |
 
 The summary's lists:
 
@@ -47,6 +51,12 @@ The summary's lists:
   before then. Steam keeps no session history, so this is the closest signal to "came back to it".
 - **tried_and_dropped**: under 2 hours in total and not played for 180 days.
 - **never_launched**: newest app IDs first (Steam gives no purchase date).
+
+Two things to know about `list_my_wishlist`:
+
+- Steam's best offer for a game is sometimes a bundle with other games. The tool reports the game's own
+  price and discount, and the bundle separately, so a bundle's 43% off isn't mistaken for a sale.
+- A private wishlist and an empty one look the same from outside, so the tool says it could be either.
 
 All tools are read-only (`readOnlyHint`, `idempotentHint`, `openWorldHint`) and never take a SteamID:
 the account is always the one that signed in. Each grant is limited to 30 tool calls a minute.
@@ -62,7 +72,13 @@ One Cloudflare Worker on `playlog.blueskye.co.uk`:
 - **MCP endpoint** at `/mcp`: the official TypeScript SDK's stateless handler, serving the 2026-07-28
   protocol and 2025-era clients through its stateless fallback. A fresh server per request, after
   an Origin check and bearer-token verification (signature, issuer, audience, expiry, scope).
-- **Steam client** that trims responses to five fields per game and caches them for 15 minutes.
+- **Steam client** that trims the library to five fields per game and caches it for 15 minutes. The
+  wishlist isn't cached: Steam sorts, filters and pages it, so each tool call is one request. Valve lists
+  `IWishlistService` but doesn't document how it behaves; `src/steam/wishlist.ts` records what the code
+  relies on.
+- **Scopes:** every token needs `playlog:read`; only `list_my_wishlist` needs `playlog:wishlist`.
+  Connections approved before 0.2.0 were told their wishlist wouldn't be read, so they keep working
+  without it and get a message saying how to add it.
 - **Public pages** (`public/`, served as static assets with a strict CSP): landing page, `/docs`,
   `/privacy` and `/forget`. The Worker handles the "Forget me" Steam round trip and
   `/.well-known/security.txt`. Tests check that every period and limit the pages state matches the
@@ -191,10 +207,10 @@ tokens or the API key:
 - **D1 `error_log`** (90 days, at most 1,000 rows a day): every failed tool call, Steam call and
   sign-in, with IDs and URLs scrubbed from the message.
 - **Daily job** (03:17 UTC): prunes old rows, writes yesterday's counts to `daily_summary`, and logs an
-  `alert` line for each threshold crossed (rejected API key, Steam failures over 5%, store throttling
-  over 5%, sign-in failures over 10%, over 70,000 calls a day, or a full error log). It reads
-  Analytics Engine when `ANALYTICS_ACCOUNT_ID` and `ANALYTICS_API_TOKEN` are set, and otherwise
-  summarises `error_log` alone.
+  `alert` line for each threshold crossed (rejected API key, Steam failures over 5% with or without the
+  key, store throttling over 5%, sign-in failures over 10%, over 70,000 calls a day, or a full error
+  log). It reads Analytics Engine when `ANALYTICS_ACCOUNT_ID` and `ANALYTICS_API_TOKEN` are set, and
+  otherwise summarises `error_log` alone.
 
 Review errors with:
 

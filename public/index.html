@@ -6,7 +6,7 @@
     <title>Playlog for Steam</title>
     <meta
       name="description"
-      content="A read-only Claude connector that uses your Steam play history to recommend games."
+      content="A read-only Claude connector that uses your Steam play history and wishlist to recommend games."
     />
     <link rel="stylesheet" href="/style.css" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -22,8 +22,8 @@
     <h1>Recommendations from what you actually play</h1>
     <p>
       Playlog for Steam is a read-only connector for Claude. It shows Claude the games you own, how long you
-      have played each one and how recently, so it can recommend games that fit your real habits rather than a
-      list of favourites you remember.
+      have played each one and how recently, and what's on your wishlist, so it can recommend games that fit
+      your real habits rather than a list of favourites you remember.
     </p>
 
     <div class="box">
@@ -37,8 +37,12 @@
     <h2>What it can and can't see</h2>
     <ul>
       <li>It reads your owned games, total and recent playtime, and last-played dates.</li>
-      <li>It reads public store details (genres, release dates) for games Claude asks about.</li>
-      <li>It never sees your password, friends, achievements, wishlist, inventory or profile.</li>
+      <li>It reads your wishlist, if you approve that when you connect.</li>
+      <li>
+        It reads public store details (genres, release dates, prices) for those games and others Claude asks
+        about.
+      </li>
+      <li>It never sees your password, friends, achievements, inventory or profile.</li>
       <li>
         It stores only your SteamID, and only while you're connected. See the
         <a href="/privacy">privacy policy</a>.

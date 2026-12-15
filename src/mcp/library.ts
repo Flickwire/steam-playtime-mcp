@@ -1,5 +1,6 @@
 import type { GameRow, OwnedLibrary } from "../steam/owned.ts";
 import { APPID, LAST_PLAYED, MINUTES_2WEEKS, MINUTES_TOTAL, NAME } from "../steam/owned.ts";
+import { decodeCursor, encodeCursor } from "./cursor.ts";
 
 /**
  * Views over the trimmed library for the MCP tools. Pure functions over the
@@ -167,13 +168,6 @@ export interface GameList {
   next_cursor: string | null;
 }
 
-export class InvalidCursorError extends Error {
-  constructor() {
-    super("invalid_cursor");
-    this.name = "InvalidCursorError";
-  }
-}
-
 const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 const byName: Better = (a, b) => collator.compare(a[NAME], b[NAME]) || byAppid(a, b);
 const SORTERS: Record<Sort, Better> = {
@@ -187,36 +181,8 @@ const SORTERS: Record<Sort, Better> = {
 const queryKey = (query: ListQuery): string =>
   [query.sort, query.minHours ?? "", query.playedSince ?? "", query.limit].join("|");
 
-function encodeCursor(offset: number, query: ListQuery): string {
-  return btoa(JSON.stringify({ o: offset, q: queryKey(query) }))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
-function decodeCursor(cursor: string, query: ListQuery): number {
-  try {
-    const parsed: unknown = JSON.parse(atob(cursor.replaceAll("-", "+").replaceAll("_", "/")));
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "o" in parsed &&
-      "q" in parsed &&
-      Number.isSafeInteger(parsed.o) &&
-      typeof parsed.o === "number" &&
-      parsed.o >= 0 &&
-      parsed.q === queryKey(query)
-    ) {
-      return parsed.o;
-    }
-  } catch {
-    // fall through
-  }
-  throw new InvalidCursorError();
-}
-
 export function listGames(library: OwnedLibrary, query: ListQuery): GameList {
-  const offset = query.cursor ? decodeCursor(query.cursor, query) : 0;
+  const offset = query.cursor ? decodeCursor(query.cursor, queryKey(query)) : 0;
   const minMinutes = query.minHours === undefined ? 0 : query.minHours * 60;
   const since = query.playedSince === undefined ? 0 : Date.parse(`${query.playedSince}T00:00:00Z`) / 1000;
 
@@ -232,6 +198,6 @@ export function listGames(library: OwnedLibrary, query: ListQuery): GameList {
     as_of: new Date(library.fetchedAt).toISOString(),
     total_matching: sorted.length,
     games: page.map(view),
-    next_cursor: end < sorted.length ? encodeCursor(end, query) : null,
+    next_cursor: end < sorted.length ? encodeCursor(end, queryKey(query)) : null,
   };
 }

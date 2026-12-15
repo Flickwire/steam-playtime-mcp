@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { InvalidCursorError, SUMMARY_LIST_SIZE, listGames, summarise, view } from "../../src/mcp/library.ts";
+import { InvalidCursorError } from "../../src/mcp/cursor.ts";
+import { SUMMARY_LIST_SIZE, listGames, summarise, view } from "../../src/mcp/library.ts";
 import type { GameRow, OwnedLibrary } from "../../src/steam/owned.ts";
 
 const NOW = Date.UTC(2026, 11, 14, 12);

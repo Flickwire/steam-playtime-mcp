@@ -1,0 +1,332 @@
+{
+  "response": {
+    "items": [
+      {
+        "appid": 900010,
+        "priority": 1,
+        "date_added": 1700000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900010,
+          "success": 1,
+          "visible": true,
+          "name": "Harbour Ledger",
+          "appid": 900010,
+          "type": 0,
+          "tags": [
+            {
+              "tagid": 599,
+              "weight": 900
+            },
+            {
+              "tagid": 9,
+              "weight": 890
+            }
+          ],
+          "reviews": {
+            "summary_filtered": {
+              "review_count": 1200,
+              "percent_positive": 91,
+              "review_score": 8,
+              "review_score_label": "Very Positive"
+            }
+          },
+          "release": {
+            "steam_release_date": 1745478027
+          },
+          "best_purchase_option": {
+            "packageid": 101,
+            "purchase_option_name": "Harbour Ledger",
+            "final_price_in_cents": "1274",
+            "formatted_final_price": "\u00a312.74",
+            "formatted_original_price": "\u00a314.99",
+            "discount_pct": 15,
+            "active_discounts": [
+              {
+                "discount_amount": "1",
+                "discount_description": "#discount_desc_preset_special",
+                "discount_end_date": 1797530400
+              }
+            ],
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 1,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          },
+          "purchase_options": [
+            {
+              "packageid": 103,
+              "purchase_option_name": "Harbour Ledger Deluxe",
+              "final_price_in_cents": "1999",
+              "formatted_final_price": "\u00a319.99",
+              "hide_discount_pct_for_compliance": false,
+              "included_game_count": 1,
+              "must_purchase_as_set": false,
+              "price_cannot_be_displayed_as_discount": false
+            },
+            {
+              "packageid": 101,
+              "purchase_option_name": "Harbour Ledger",
+              "final_price_in_cents": "1274",
+              "formatted_final_price": "\u00a312.74",
+              "formatted_original_price": "\u00a314.99",
+              "discount_pct": 15,
+              "active_discounts": [
+                {
+                  "discount_amount": "1",
+                  "discount_description": "#discount_desc_preset_special",
+                  "discount_end_date": 1797530400
+                }
+              ],
+              "hide_discount_pct_for_compliance": false,
+              "included_game_count": 1,
+              "must_purchase_as_set": false,
+              "price_cannot_be_displayed_as_discount": false
+            }
+          ],
+          "related_items": {
+            "demos": [
+              {
+                "appid": 900011
+              }
+            ]
+          }
+        }
+      },
+      {
+        "appid": 900020,
+        "priority": 2,
+        "date_added": 1710000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900020,
+          "success": 1,
+          "visible": true,
+          "name": "Permit Office",
+          "appid": 900020,
+          "type": 0,
+          "tags": [
+            {
+              "tagid": 599,
+              "weight": 900
+            },
+            {
+              "tagid": 123456,
+              "weight": 890
+            }
+          ],
+          "reviews": {
+            "summary_filtered": {
+              "review_count": 1501,
+              "percent_positive": 81,
+              "review_score": 8,
+              "review_score_label": "Very Positive"
+            }
+          },
+          "release": {
+            "steam_release_date": 1781869201
+          },
+          "best_purchase_option": {
+            "bundleid": 202,
+            "purchase_option_name": "Permits and Penguins",
+            "final_price_in_cents": "1470",
+            "formatted_final_price": "\u00a314.70",
+            "formatted_original_price": "\u00a325.63",
+            "discount_pct": 43,
+            "active_discounts": [
+              {
+                "discount_amount": "1",
+                "discount_description": "#discount_desc_preset_special",
+                "discount_end_date": 1797530400
+              }
+            ],
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 2,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          },
+          "purchase_options": [
+            {
+              "bundleid": 202,
+              "purchase_option_name": "Permits and Penguins",
+              "final_price_in_cents": "1470",
+              "formatted_final_price": "\u00a314.70",
+              "formatted_original_price": "\u00a325.63",
+              "discount_pct": 43,
+              "active_discounts": [
+                {
+                  "discount_amount": "1",
+                  "discount_description": "#discount_desc_preset_special",
+                  "discount_end_date": 1797530400
+                }
+              ],
+              "hide_discount_pct_for_compliance": false,
+              "included_game_count": 2,
+              "must_purchase_as_set": false,
+              "price_cannot_be_displayed_as_discount": false
+            },
+            {
+              "packageid": 102,
+              "purchase_option_name": "Permit Office",
+              "final_price_in_cents": "1499",
+              "formatted_final_price": "\u00a314.99",
+              "hide_discount_pct_for_compliance": false,
+              "included_game_count": 1,
+              "must_purchase_as_set": false,
+              "price_cannot_be_displayed_as_discount": false
+            },
+            {
+              "bundleid": 203,
+              "purchase_option_name": "Permit Office Supporter Edition",
+              "final_price_in_cents": "1299",
+              "formatted_final_price": "\u00a312.99",
+              "hide_discount_pct_for_compliance": false,
+              "included_game_count": 1,
+              "must_purchase_as_set": false,
+              "price_cannot_be_displayed_as_discount": false
+            }
+          ]
+        }
+      },
+      {
+        "appid": 900030,
+        "priority": 0,
+        "date_added": 1720818915,
+        "store_item": {
+          "item_type": 0,
+          "id": 900030,
+          "success": 1,
+          "visible": true,
+          "name": "Cannon Bunker",
+          "appid": 900030,
+          "type": 0,
+          "tags": [
+            {
+              "tagid": 599,
+              "weight": 900
+            }
+          ],
+          "reviews": {
+            "summary_filtered": {
+              "review_count": 0,
+              "percent_positive": 0,
+              "review_score": 8,
+              "review_score_label": "No user reviews"
+            }
+          },
+          "release": {
+            "steam_release_date": 1830240000,
+            "is_coming_soon": true,
+            "coming_soon_display": "date_year"
+          },
+          "is_coming_soon": true
+        }
+      },
+      {
+        "appid": 900040,
+        "priority": 0,
+        "date_added": 1730000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900040,
+          "success": 1,
+          "visible": true,
+          "name": "Night\u202e Freight\u0007",
+          "appid": 900040,
+          "type": 0,
+          "release": {
+            "steam_release_date": 1806476400,
+            "is_coming_soon": true,
+            "coming_soon_display": "date_quarter",
+            "is_early_access": true
+          },
+          "is_coming_soon": true,
+          "is_early_access": true
+        }
+      },
+      {
+        "appid": 900050,
+        "priority": 0,
+        "date_added": 1740000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900050,
+          "success": 1,
+          "visible": true,
+          "name": "Moss Committee",
+          "appid": 900050,
+          "type": 0,
+          "release": {
+            "is_coming_soon": true,
+            "custom_release_date_message": "To be announced",
+            "coming_soon_display": "text_tba"
+          },
+          "is_coming_soon": true
+        }
+      },
+      {
+        "appid": 900060,
+        "priority": 0,
+        "date_added": 1750000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900060,
+          "success": 1,
+          "visible": true,
+          "name": "Free Ferry",
+          "appid": 900060,
+          "type": 0,
+          "is_free": true,
+          "release": {
+            "steam_release_date": 1797012583
+          }
+        }
+      },
+      {
+        "appid": 900070,
+        "priority": 0,
+        "date_added": 1760000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900070,
+          "success": 1,
+          "visible": true,
+          "name": "Harbour Ledger: Night Shift",
+          "appid": 900070,
+          "type": 4,
+          "release": {
+            "steam_release_date": 1796312872
+          },
+          "best_purchase_option": {
+            "packageid": 104,
+            "purchase_option_name": "Harbour Ledger: Night Shift",
+            "final_price_in_cents": "629",
+            "formatted_final_price": "\u00a36.29",
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 0,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          }
+        }
+      },
+      {
+        "appid": 900080,
+        "priority": 0,
+        "date_added": 1770000000,
+        "store_item": {
+          "item_type": 0,
+          "id": 900080,
+          "success": 15,
+          "visible": false,
+          "name": "",
+          "appid": 0
+        }
+      },
+      {
+        "appid": 900090,
+        "priority": 0,
+        "date_added": 1780000000
+      }
+    ]
+  }
+}

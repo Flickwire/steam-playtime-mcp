@@ -1,0 +1,15 @@
+{
+  "response": {
+    "version_hash": "1",
+    "tags": [
+      {
+        "tagid": 9,
+        "name": "Strategy"
+      },
+      {
+        "tagid": 599,
+        "name": "Simulation"
+      }
+    ]
+  }
+}

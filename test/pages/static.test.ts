@@ -12,6 +12,7 @@ import { TOOL_NAMES } from "../../src/mcp/tools.ts";
 import { ERROR_LOG_RETENTION_DAYS, SUMMARY_RETENTION_DAYS } from "../../src/monitoring/rollup.ts";
 import { OWNED_TTL_SECONDS, STORE_TTL_SECONDS } from "../../src/steam/cache.ts";
 import { MAX_STORE_APPIDS } from "../../src/steam/store.ts";
+import { WISHLIST_MAX_LIMIT } from "../../src/steam/wishlist.ts";
 
 /** The public pages say what the code does: these tests fail if either drifts. */
 
@@ -76,6 +77,7 @@ describe("docs", () => {
       `under ${DROPPED_MAX_MINUTES / 60} hours and not played for ${DROPPED_IDLE_DAYS} days`,
     );
     expect(html).toContain(`up to ${LIST_MAX_LIMIT} rows per page`);
+    expect(html).toContain(`with a demo; up to ${WISHLIST_MAX_LIMIT} rows per page`);
     expect(html).toContain(`up to ${MAX_STORE_APPIDS} games`);
     expect(html).toContain(`${OWNED_TTL_SECONDS / 60} minutes old`);
     expect(html).toContain("https://github.com/sponsors/Flickwire");

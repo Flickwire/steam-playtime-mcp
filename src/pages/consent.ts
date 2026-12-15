@@ -1,5 +1,5 @@
 import type { Auth } from "../auth/auth.ts";
-import { AUTH_BASE_PATH, PUBLIC_ORIGIN } from "../config.ts";
+import { AUTH_BASE_PATH, PUBLIC_ORIGIN, WISHLIST_SCOPE } from "../config.ts";
 import { escapeHtml, isSameOriginPost, page } from "./html.ts";
 
 /**
@@ -41,12 +41,14 @@ export async function renderConsent(request: Request, auth: Auth): Promise<Respo
 
   const client = escapeHtml(describeClient(clientId));
   const oauthQuery = escapeHtml(query.toString());
+  // Only promise what this request asks for: older clients may not ask for the wishlist.
+  const wishlist = (query.get("scope") ?? "").split(" ").includes(WISHLIST_SCOPE);
   return page(
     "Allow access",
-    `<h1>Allow <code>${client}</code> to read your Steam play history?</h1>
+    `<h1>Allow <code>${client}</code> to read your Steam play history${wishlist ? " and wishlist" : ""}?</h1>
 <p>It will be able to see, for the Steam account you just signed in with:</p>
-<ul><li>the games you own</li><li>how long you have played each one, in total and in the last two weeks</li><li>when you last played each one</li></ul>
-<p>It will not see your friends, achievements, wishlist, inventory or profile, and it cannot change anything on your account. Access lasts until you disconnect it, or at most 90 days.</p>
+<ul><li>the games you own</li><li>how long you have played each one, in total and in the last two weeks</li><li>when you last played each one</li>${wishlist ? "<li>the games on your wishlist, when you added them and how you ranked them</li>" : ""}</ul>
+<p>It will not see your friends, achievements, ${wishlist ? "" : "wishlist, "}inventory or profile, and it cannot change anything on your account. Access lasts until you disconnect it, or at most 90 days.</p>
 <form method="post" action="/consent">
 <input type="hidden" name="oauth_query" value="${oauthQuery}">
 <div class="actions"><button class="primary" type="submit" name="decision" value="allow">Allow</button>

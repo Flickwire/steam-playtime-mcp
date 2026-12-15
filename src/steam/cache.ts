@@ -23,6 +23,8 @@ export const ownedKey = async (steamId: string): Promise<string> =>
 
 export const storeKey = (appid: number): string => `${ORIGIN}/v1/store/${appid}`;
 
+export const TAG_NAMES_KEY = `${ORIGIN}/v1/tag-names`;
+
 export class JsonCache {
   readonly #cache: Cache;
 

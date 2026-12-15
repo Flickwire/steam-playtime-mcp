@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, vi } from "vitest";
 import { STEAM_OPENID_ENDPOINT } from "../../src/auth/steam-openid.ts";
-import { MCP_RESOURCE, PUBLIC_ORIGIN } from "../../src/config.ts";
+import { MCP_RESOURCE, MCP_SCOPES, PUBLIC_ORIGIN } from "../../src/config.ts";
 
 /**
  * Drives the sign-in and token flow as Claude and a browser would, with Steam's
@@ -27,13 +27,14 @@ export const peers: {
 
 type FetchArgs = Parameters<typeof fetch>;
 
+// Each client has its own host: Better Auth limits how often it fetches metadata documents from one origin.
+export const newClientId = (): string => `https://${crypto.randomUUID()}.client.example/oauth/client.json`;
+
 /**
  * Fakes the client metadata document and Steam's check_authentication.
  * `other` answers anything else (Steam's Web API, for example); unanswered
  * requests go to the real network.
  */
-const newClientId = (): string => `https://client.example/oauth/${crypto.randomUUID()}.json`;
-
 export function fakeOAuthPeers(other?: (url: URL, init: FetchArgs[1]) => Response | undefined): void {
   peers.steamConfirms = true;
   peers.clientId = newClientId();
@@ -125,13 +126,17 @@ export async function pkce(): Promise<{ verifier: string; challenge: string }> {
   return { verifier, challenge: base64url(new Uint8Array(digest)) };
 }
 
-export function authorizeUrl(challenge: string): string {
+export const ALL_SCOPES = MCP_SCOPES.join(" ");
+/** What every connection approved before 0.2.0 holds. */
+export const SCOPES_BEFORE_WISHLIST = "offline_access playlog:read";
+
+export function authorizeUrl(challenge: string, scope = ALL_SCOPES): string {
   const url = new URL(`${PUBLIC_ORIGIN}/api/auth/oauth2/authorize`);
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: peers.clientId,
     redirect_uri: peers.redirectUri,
-    scope: "offline_access playlog:read",
+    scope,
     state: "client-state-123",
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -163,8 +168,12 @@ export function steamAnswer(steamRedirect: URL): string {
 }
 
 /** Drives a browser from the authorize request to the consent page; returns that page's URL. */
-export async function signInThroughSteam(browser: Browser, challenge: string): Promise<URL> {
-  const toLogin = await browser.get(authorizeUrl(challenge));
+export async function signInThroughSteam(
+  browser: Browser,
+  challenge: string,
+  scope = ALL_SCOPES,
+): Promise<URL> {
+  const toLogin = await browser.get(authorizeUrl(challenge, scope));
   expect(toLogin.status).toBe(302);
   const loginPage = location(toLogin);
   expect(loginPage.pathname).toBe("/api/auth/sign-in/steam");
@@ -208,11 +217,13 @@ export async function tokenRequest(body: Record<string, string>): Promise<Respon
 }
 
 /** The whole flow for a fresh client: Steam sign-in, consent, code exchange. Returns the token response. */
-export async function issueTokens(): Promise<{ access_token: string; refresh_token: string }> {
+export async function issueTokens(
+  scope = ALL_SCOPES,
+): Promise<{ access_token: string; refresh_token: string }> {
   peers.clientId = newClientId();
   const browser = new Browser();
   const { verifier, challenge } = await pkce();
-  const consentUrl = await signInThroughSteam(browser, challenge);
+  const consentUrl = await signInThroughSteam(browser, challenge, scope);
   const decision = await browser.post(
     `${PUBLIC_ORIGIN}/consent`,
     new URLSearchParams({ decision: "allow", oauth_query: consentUrl.search.slice(1) }),

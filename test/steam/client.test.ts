@@ -3,10 +3,13 @@ import { ownedKey } from "../../src/steam/cache.ts";
 import { SteamClient } from "../../src/steam/client.ts";
 import type { UpstreamEvent } from "../../src/steam/errors.ts";
 import { SteamError } from "../../src/steam/errors.ts";
+import type { WishlistQuery } from "../../src/steam/wishlist.ts";
 import storeNotFound from "../fixtures/appdetails-not-found.json";
 import storeHades from "../fixtures/appdetails-1145360.json";
 import ownedGames from "../fixtures/owned-games.json";
 import ownedPrivate from "../fixtures/owned-private.json";
+import tagList from "../fixtures/tag-list.json";
+import wishlist from "../fixtures/wishlist.json";
 
 const API_KEY = "TESTKEY0123456789ABCDEF";
 const STEAM_ID = "76561197960287930";
@@ -213,5 +216,70 @@ describe("SteamClient.getStoreDetails", () => {
     );
     await expect(client.getStoreDetails([1.5])).rejects.toThrow(RangeError);
     await expect(client.getStoreDetails([-3])).rejects.toThrow(RangeError);
+  });
+});
+
+const isCount = (url: URL): boolean => url.pathname.includes("GetWishlistItemCount");
+
+describe("SteamClient.getWishlist", () => {
+  const QUERY: WishlistQuery = {
+    sort: "rank",
+    country: "GB",
+    onSale: false,
+    releasedOnly: false,
+    hasDemo: false,
+    offset: 0,
+    limit: 50,
+  };
+  it("reads a page in one call, without the API key, and doesn't cache it", async () => {
+    const harness = setup(() => json(wishlist));
+    const client = await harness.client();
+    const page = await client.getWishlist(STEAM_ID, QUERY);
+    expect(page).toMatchObject({ visible: true, totalMatching: 9 });
+    await harness.settle();
+    await client.getWishlist(STEAM_ID, QUERY);
+
+    expect(harness.calls).toHaveLength(2);
+    expect(harness.calls.every((url) => !url.href.includes(API_KEY))).toBe(true);
+    expect(harness.events.map((event) => event.upstream)).toEqual(["public_api", "public_api"]);
+  });
+
+  it("tells a filter that matches nothing from a wishlist Steam won't show", async () => {
+    const sale = { ...QUERY, onSale: true };
+    const shown = setup((url) => json({ response: isCount(url) ? { count: 12 } : {} }));
+    expect(await (await shown.client()).getWishlist(STEAM_ID, sale)).toMatchObject({ visible: true });
+
+    const hidden = setup(() => json({ response: {} }));
+    expect(await (await hidden.client()).getWishlist(STEAM_ID, sale)).toMatchObject({ visible: false });
+    expect(hidden.calls).toHaveLength(2);
+  });
+
+  it("doesn't ask for the count when there were no filters", async () => {
+    const harness = setup(() => json({ response: {} }));
+    expect(await (await harness.client()).getWishlist(STEAM_ID, QUERY)).toMatchObject({ visible: false });
+    expect(harness.calls).toHaveLength(1);
+  });
+
+  it.each([
+    [429, "rate_limited"],
+    [401, "bad_response"],
+    [500, "steam_unavailable"],
+  ] as const)("maps HTTP %i to %s, never to a rejected key", async (status, code) => {
+    const harness = setup(() => new Response("nope", { status }));
+    await expectSteamError((await harness.client()).getWishlist(STEAM_ID, QUERY), code);
+  });
+});
+
+describe("SteamClient.getTagNames", () => {
+  it("caches the names, and carries on without them when Steam fails", async () => {
+    let fail = true;
+    const harness = setup(() => (fail ? new Response("", { status: 500 }) : json(tagList)));
+    const client = await harness.client();
+    expect(await client.getTagNames()).toEqual({});
+    fail = false;
+    expect(await client.getTagNames()).toEqual({ 9: "Strategy", 599: "Simulation" });
+    await harness.settle();
+    await client.getTagNames();
+    expect(harness.calls).toHaveLength(2);
   });
 });

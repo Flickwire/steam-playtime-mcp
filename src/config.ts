@@ -1,5 +1,5 @@
 /** Exported from here, not from index.ts: workerd treats every export of the entry module as an entrypoint. */
-export const VERSION = "0.1.3";
+export const VERSION = "0.2.0";
 
 /** Public origin of the connector. Cookies, OAuth issuer and Steam's OpenID realm all derive from it. */
 export const PUBLIC_ORIGIN = "https://playlog.blueskye.co.uk";
@@ -7,7 +7,10 @@ export const AUTH_BASE_PATH = "/api/auth";
 export const MCP_RESOURCE = `${PUBLIC_ORIGIN}/mcp`;
 
 /** Scopes this server grants. No openid/profile/email: clients never receive identity claims. */
-export const MCP_SCOPES = ["offline_access", "playlog:read"] as const;
+export const READ_SCOPE = "playlog:read";
+/** Separate from READ_SCOPE, so connections approved before the wishlist tool existed don't gain it silently. */
+export const WISHLIST_SCOPE = "playlog:wishlist";
+export const MCP_SCOPES = ["offline_access", READ_SCOPE, WISHLIST_SCOPE] as const;
 
 export const TOKEN_LIFETIMES = {
   /** JWT access tokens stay valid until expiry even after revocation, so keep this short. */
@@ -21,6 +24,9 @@ export const TOKEN_LIFETIMES = {
   browserSessionSeconds: 60 * 60,
   steamSignInStateSeconds: 10 * 60,
 } as const;
+
+/** Where users make their library and wishlist visible. */
+export const STEAM_PRIVACY_URL = "https://steamcommunity.com/my/edit/settings";
 
 /** Publisher contact for support, privacy and security reports. */
 export const CONTACT_EMAIL = "playlog@blueskye.co.uk";

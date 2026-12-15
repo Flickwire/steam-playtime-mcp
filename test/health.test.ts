@@ -13,7 +13,7 @@ describe("routing skeleton", () => {
     const response = await exports.default.fetch("https://playlog.blueskye.co.uk/health");
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ status: "ok", version: "0.1.3" });
+    expect(await response.json()).toEqual({ status: "ok", version: "0.2.0" });
   });
 
   it("requires a token at the MCP endpoint", async () => {

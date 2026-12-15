@@ -15,6 +15,7 @@ export type Counts = Record<string, number>;
 export type AlertCode =
   | "steam_key_rejected"
   | "steam_api_failures"
+  | "public_api_failures"
   | "store_throttled"
   | "sign_in_failures"
   | "daily_volume"
@@ -22,6 +23,7 @@ export type AlertCode =
 
 export const THRESHOLDS = {
   steamApiFailureRate: 0.05,
+  publicApiFailureRate: 0.05,
   storeThrottleRate: 0.05,
   signInFailureRate: 0.1,
   dailyVolume: 70_000,
@@ -51,6 +53,17 @@ export function evaluateThresholds(counts: Counts, errorLogRows: number): AlertC
     (counts["upstream/steam_api/steam_unavailable"] ?? 0) + (counts["upstream/steam_api/bad_response"] ?? 0);
   if (steamCalls >= THRESHOLDS.minSample && steamFailures / steamCalls > THRESHOLDS.steamApiFailureRate) {
     alerts.push("steam_api_failures");
+  }
+
+  // Valve doesn't document these methods, so a change to them would show up here first.
+  const publicCalls = sumWhere(counts, "upstream/public_api/", uncached);
+  const publicFailures = sumWhere(
+    counts,
+    "upstream/public_api/",
+    (outcome) => uncached(outcome) && outcome !== "ok",
+  );
+  if (publicCalls >= THRESHOLDS.minSample && publicFailures / publicCalls > THRESHOLDS.publicApiFailureRate) {
+    alerts.push("public_api_failures");
   }
 
   const storeCalls = sumWhere(counts, "upstream/store/", uncached);

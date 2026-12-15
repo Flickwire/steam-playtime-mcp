@@ -1,4 +1,5 @@
 import { SteamError } from "./errors.ts";
+import { isRecord, nonNegativeInt } from "./json.ts";
 import { cleanText } from "./sanitise.ts";
 
 /**
@@ -33,12 +34,6 @@ export interface OwnedLibrary {
 }
 
 export const MAX_NAME_LENGTH = 120;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const nonNegativeInt = (value: unknown): number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
 
 /**
  * Turns a parsed GetOwnedGames body into the trimmed library in one pass.

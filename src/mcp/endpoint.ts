@@ -1,12 +1,12 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { Auth } from "../auth/auth.ts";
-import { MCP_RESOURCE, PUBLIC_ORIGIN } from "../config.ts";
+import { MCP_RESOURCE, PUBLIC_ORIGIN, READ_SCOPE, WISHLIST_SCOPE } from "../config.ts";
 import { Telemetry, shortHash } from "../monitoring/telemetry.ts";
 import { SteamClient } from "../steam/client.ts";
 import type { OwnedLibrary } from "../steam/owned.ts";
 import type { ToolDeps } from "./tools.ts";
-import { NoSteamAccountError, createServer } from "./tools.ts";
+import { NoSteamAccountError, WishlistNotGrantedError, createServer } from "./tools.ts";
 
 /**
  * Browsers may call /mcp only from these origins (DNS-rebinding defence).
@@ -18,7 +18,10 @@ export const ALLOWED_ORIGINS: ReadonlySet<string> = new Set([
   "https://claude.com",
 ]);
 
-const REQUIRED_SCOPES = ["playlog:read"];
+/** Every token needs this; the wishlist scope is checked by the wishlist tool alone. */
+const REQUIRED_SCOPES = [READ_SCOPE];
+/** What a 401 tells clients to ask for. Without this, they would never request the wishlist. */
+const CHALLENGE_SCOPES = [READ_SCOPE, WISHLIST_SCOPE];
 
 async function steamIdFor(db: D1Database, userId: string): Promise<string> {
   const row = await db
@@ -32,12 +35,13 @@ async function steamIdFor(db: D1Database, userId: string): Promise<string> {
 /** Serves one authenticated MCP request for the user and client named in the token. */
 async function serve(
   request: Request,
-  claims: { sub?: string | undefined; azp?: unknown },
+  claims: { sub?: string | undefined; azp?: unknown; scope?: unknown },
   env: Env,
   ctx: ExecutionContext,
 ): Promise<Response> {
   const userId = claims.sub ?? "";
   const clientId = typeof claims.azp === "string" ? claims.azp : "";
+  const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
   const grant = await shortHash(userId, clientId);
   const telemetry = new Telemetry({
     requestId: request.headers.get("cf-ray") ?? crypto.randomUUID(),
@@ -57,6 +61,11 @@ async function serve(
   let library: Promise<OwnedLibrary> | undefined;
   const deps: ToolDeps = {
     getLibrary: () => (library ??= steamIdFor(env.DB, userId).then((id) => steam.getOwnedGames(id))),
+    getWishlist: async (query) => {
+      if (!scopes.includes(WISHLIST_SCOPE)) throw new WishlistNotGrantedError();
+      return steam.getWishlist(await steamIdFor(env.DB, userId), query);
+    },
+    getTagNames: () => steam.getTagNames(),
     getStoreDetails: (appids) => steam.getStoreDetails(appids),
     allowCall: async () => (await env.GRANT_LIMITER.limit({ key: grant })).success,
     record: telemetry.tool,
@@ -97,6 +106,7 @@ export async function handleMcp(
   const protectedHandler = requireMcpAuth(auth, (req, claims) => serve(req, claims, env, ctx), {
     resource: MCP_RESOURCE,
     requiredScopes: REQUIRED_SCOPES,
+    challengeScopes: CHALLENGE_SCOPES,
   });
   return protectedHandler(request);
 }

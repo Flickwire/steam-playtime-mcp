@@ -33,6 +33,8 @@ function library(size: number): OwnedLibrary {
 function deps(lib: OwnedLibrary): ToolDeps {
   return {
     getLibrary: async () => lib,
+    getWishlist: async () => ({ totalMatching: 0, items: [], visible: true }),
+    getTagNames: async () => ({}),
     getStoreDetails: async () => [],
     allowCall: async () => true,
     record: () => {},

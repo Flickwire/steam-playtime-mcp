@@ -5,12 +5,15 @@ import { MCP_RESOURCE, PUBLIC_ORIGIN } from "../../src/config.ts";
 import {
   Browser,
   REDIRECT_URI,
+  SCOPES_BEFORE_WISHLIST,
   STEAM_ID,
   authorizeUrl,
   countAccounts,
   decodeJwtPayload,
   fakeOAuthPeers,
+  issueTokens,
   location,
+  newClientId,
   peers,
   pkce,
   signInThroughSteam,
@@ -46,8 +49,59 @@ describe("discovery", () => {
     expect(metadata.issuer).toBe(`${PUBLIC_ORIGIN}/api/auth`);
     expect(metadata.client_id_metadata_document_supported).toBe(true);
     expect(metadata.code_challenge_methods_supported).toEqual(["S256"]);
-    expect(metadata.scopes_supported).toEqual(["offline_access", "playlog:read"]);
+    expect(metadata.scopes_supported).toEqual(["offline_access", "playlog:read", "playlog:wishlist"]);
     expect(metadata.registration_endpoint).toBeUndefined();
+  });
+});
+
+const consentText = async (scope?: string): Promise<string> => {
+  const browser = new Browser();
+  const { challenge } = await pkce();
+  const consentUrl = await signInThroughSteam(browser, challenge, scope);
+  return (await browser.get(consentUrl.toString())).text();
+};
+
+describe("consent page", () => {
+  it("says the wishlist is included when the client asks for it", async () => {
+    const html = await consentText();
+    expect(html).toContain("play history and wishlist?");
+    expect(html).toContain("the games on your wishlist");
+    expect(html).toContain("It will not see your friends, achievements, inventory or profile");
+  });
+
+  it("says the wishlist is not included when the client doesn't", async () => {
+    const html = await consentText(SCOPES_BEFORE_WISHLIST);
+    expect(html).toContain("play history?");
+    expect(html).not.toContain("the games on your wishlist");
+    expect(html).toContain("It will not see your friends, achievements, wishlist, inventory or profile");
+  });
+});
+
+describe("upgrading from a version without the wishlist scope", () => {
+  it("accepts the new scope from a client stored with only the old ones", async () => {
+    // A row as 0.1.3 stored it. Its scopes must be refreshed, or Claude's next sign-in fails with invalid_scope.
+    const stored = newClientId();
+    await issueTokens();
+    await env.DB.prepare(
+      `INSERT INTO "oauthClient" ("id", "clientId", "clientDiscoveryId", "disabled", "scopes", "redirectUris",
+         "grantTypes", "responseTypes", "tokenEndpointAuthMethod", "name", "createdAt", "updatedAt")
+       SELECT ?1, ?2, "clientDiscoveryId", "disabled", ?3, "redirectUris",
+         "grantTypes", "responseTypes", "tokenEndpointAuthMethod", "name", "createdAt", "updatedAt"
+       FROM "oauthClient" WHERE "clientId" = ?4`,
+    )
+      .bind(crypto.randomUUID(), stored, JSON.stringify(SCOPES_BEFORE_WISHLIST.split(" ")), peers.clientId)
+      .run();
+
+    peers.clientId = stored;
+    const consentUrl = await signInThroughSteam(new Browser(), (await pkce()).challenge);
+    expect(consentUrl.pathname).toBe("/consent");
+    expect(consentUrl.searchParams.get("scope")).toContain("playlog:wishlist");
+  });
+
+  it("asks for consent again when a connected client adds the wishlist", async () => {
+    await issueTokens(SCOPES_BEFORE_WISHLIST);
+    const consentUrl = await signInThroughSteam(new Browser(), (await pkce()).challenge);
+    expect(consentUrl.pathname).toBe("/consent");
   });
 });
 

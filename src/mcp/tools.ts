@@ -1,15 +1,22 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import { VERSION } from "../config.ts";
+import { STEAM_PRIVACY_URL, VERSION } from "../config.ts";
 import { SteamError } from "../steam/errors.ts";
 import type { OwnedLibrary } from "../steam/owned.ts";
 import type { StoreResult } from "../steam/store.ts";
 import { MAX_STORE_APPIDS } from "../steam/store.ts";
+import type { TagNames, WishlistPage, WishlistQuery } from "../steam/wishlist.ts";
+import {
+  DEFAULT_COUNTRY,
+  WISHLIST_DEFAULT_LIMIT,
+  WISHLIST_MAX_LIMIT,
+  WISHLIST_SORTS,
+} from "../steam/wishlist.ts";
+import { InvalidCursorError, decodeCursor } from "./cursor.ts";
 import {
   DROPPED_IDLE_DAYS,
   DROPPED_MAX_MINUTES,
-  InvalidCursorError,
   LIST_DEFAULT_LIMIT,
   LIST_MAX_LIMIT,
   RETURNED_MIN_PRIOR_SHARE,
@@ -18,8 +25,14 @@ import {
   listGames,
   summarise,
 } from "./library.ts";
+import { wishlistQueryKey, wishlistView } from "./wishlist.ts";
 
-export const TOOL_NAMES = ["get_play_summary", "list_my_games", "get_store_details"] as const;
+export const TOOL_NAMES = [
+  "get_play_summary",
+  "list_my_games",
+  "list_my_wishlist",
+  "get_store_details",
+] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** Outcome codes for a tool call, as logged and counted. */
@@ -32,6 +45,7 @@ export type ToolOutcome =
   | "throttled"
   | "invalid_cursor"
   | "not_connected"
+  | "wishlist_not_granted"
   | "internal_error";
 
 /** The token is valid but its user was deleted ("Forget me") within the token's last hour. */
@@ -39,6 +53,14 @@ export class NoSteamAccountError extends Error {
   constructor() {
     super("no Steam account linked to this user");
     this.name = "NoSteamAccountError";
+  }
+}
+
+/** The connection was approved without the wishlist scope, e.g. before the wishlist tool existed. */
+export class WishlistNotGrantedError extends Error {
+  constructor() {
+    super("token lacks the wishlist scope");
+    this.name = "WishlistNotGrantedError";
   }
 }
 
@@ -54,14 +76,15 @@ export interface ToolCallEvent {
 export interface ToolDeps {
   /** The signed-in user's library (from the cache or Steam). */
   getLibrary(): Promise<OwnedLibrary>;
+  /** Throws WishlistNotGrantedError when the connection doesn't cover the wishlist. */
+  getWishlist(query: WishlistQuery): Promise<WishlistPage & { visible: boolean }>;
+  getTagNames(): Promise<TagNames>;
   getStoreDetails(appids: readonly number[]): Promise<StoreResult[]>;
   /** Per-grant rate limit: false when this grant has used its tool calls for the minute. */
   allowCall(): Promise<boolean>;
   record(event: ToolCallEvent): void;
   now(): number;
 }
-
-const STEAM_PRIVACY_URL = "https://steamcommunity.com/my/edit/settings";
 
 /** Messages Claude can pass straight to the user. No internals, no IDs. */
 export const MESSAGES: Record<Exclude<ToolOutcome, "ok">, string> = {
@@ -71,9 +94,11 @@ export const MESSAGES: Record<Exclude<ToolOutcome, "ok">, string> = {
   steam_error: "Playlog couldn't read Steam's answer. The problem has been logged; try again later.",
   throttled: "Too many Playlog calls in the last minute from this connection. Wait about a minute.",
   invalid_cursor:
-    "That cursor has expired or belongs to a different query. Call list_my_games again without a cursor.",
+    "That cursor has expired or belongs to a different query. Call the tool again without a cursor.",
   not_connected:
     "This Playlog connection's data was deleted. Disconnect and reconnect Playlog in Claude to use it again.",
+  wishlist_not_granted:
+    "This Playlog connection doesn't include your wishlist. To add it, disconnect and reconnect Playlog in Claude, then approve wishlist access. The other Playlog tools still work.",
   internal_error: "Something went wrong in Playlog. The error has been logged; try again later.",
 };
 
@@ -89,6 +114,7 @@ const json = (value: unknown): CallToolResult => ({
 function outcomeOf(error: unknown): Exclude<ToolOutcome, "ok"> {
   if (error instanceof InvalidCursorError) return "invalid_cursor";
   if (error instanceof NoSteamAccountError) return "not_connected";
+  if (error instanceof WishlistNotGrantedError) return "wishlist_not_granted";
   if (error instanceof SteamError) {
     switch (error.code) {
       case "profile_private":
@@ -148,6 +174,28 @@ const listInput = z.object({
   cursor: z.string().max(200).optional().describe("next_cursor from the previous page."),
 });
 
+const wishlistInput = z.object({
+  sort: z
+    .enum(WISHLIST_SORTS)
+    .default("rank")
+    .describe(
+      "rank: the user's own order, unranked games last (many users never rank any). recently_added: newest first. " +
+        "discount: largest first. price: lowest first. release_date: next to release, then newest. reviews: best first. name: A–Z.",
+    ),
+  on_sale: z.boolean().default(false).describe("Only games with a discount, alone or in a bundle."),
+  released_only: z.boolean().default(false).describe("Leave out games that aren't out yet."),
+  has_demo: z.boolean().default(false).describe("Only games with a demo."),
+  country: z
+    .string()
+    .regex(/^[A-Za-z]{2}$/)
+    .default(DEFAULT_COUNTRY)
+    .describe(
+      `The user's two-letter country code (e.g. GB), for local prices. Defaults to ${DEFAULT_COUNTRY}, so pass it if you know it.`,
+    ),
+  limit: z.int().min(1).max(WISHLIST_MAX_LIMIT).default(WISHLIST_DEFAULT_LIMIT),
+  cursor: z.string().max(200).optional().describe("next_cursor from the previous page."),
+});
+
 const storeInput = z.object({
   appids: z
     .array(z.int().positive().max(2_147_483_647))
@@ -162,8 +210,9 @@ export function createServer(deps: ToolDeps): McpServer {
     { name: "playlog-for-steam", title: "Playlog for Steam", version: VERSION },
     {
       instructions:
-        "Read-only access to the signed-in user's Steam library and play history, for game recommendations. " +
-        "Start with get_play_summary; page through list_my_games for detail; use get_store_details for genres. " +
+        "Read-only access to the signed-in user's Steam library, play history and wishlist, for game recommendations. " +
+        "Start with get_play_summary; page through list_my_games for detail; use list_my_wishlist for games they " +
+        "already want; use get_store_details for genres. " +
         UNTRUSTED,
     },
   );
@@ -204,6 +253,37 @@ export function createServer(deps: ToolDeps): McpServer {
           cursor: args.cursor,
         }),
       ),
+  );
+
+  server.registerTool(
+    "list_my_wishlist",
+    {
+      title: "List my Steam wishlist",
+      description:
+        "Games the user has wishlisted but doesn't own: appid, name, rank (their own order, null if unranked), date " +
+        "added, release date, player tags (most voted first), review summary and price. Use it to rank what they already " +
+        "want against what they play, to spot sales and releases, and to avoid suggesting games they've already found. " +
+        "price and discount_percent are for the game alone; bundle, when present, is a better offer that includes other " +
+        "games, so never describe its discount as the game's own. release_date is only as precise as Steam's store page. " +
+        `${WISHLIST_MAX_LIMIT} rows at most per page. ${UNTRUSTED}`,
+      inputSchema: wishlistInput,
+      annotations: READ_ONLY,
+    },
+    (args) =>
+      run(deps, "list_my_wishlist", async () => {
+        const query = {
+          sort: args.sort,
+          country: args.country.toUpperCase(),
+          onSale: args.on_sale,
+          releasedOnly: args.released_only,
+          hasDemo: args.has_demo,
+          limit: args.limit,
+        };
+        const offset = args.cursor ? decodeCursor(args.cursor, wishlistQueryKey(query)) : 0;
+        const page = await deps.getWishlist({ ...query, offset });
+        const tags = page.items.length > 0 ? await deps.getTagNames() : {};
+        return wishlistView(page, { ...query, offset }, tags, deps.now());
+      }),
   );
 
   server.registerTool(

@@ -13,7 +13,6 @@ describe("evaluateThresholds", () => {
       "upstream/steam_api/cache_hit": 400,
       "upstream/public_api/ok": 100,
       "upstream/public_api/rate_limited": 5,
-      "upstream/store/ok": 100,
       "sign_in/steam_openid/ok": 50,
       "sign_in/steam_openid/cancelled": 2,
     };
@@ -28,9 +27,6 @@ describe("evaluateThresholds", () => {
       "upstream/public_api/ok": 90,
       "upstream/public_api/cache_hit": 1_000,
       "upstream/public_api/bad_response": 10,
-      "upstream/store/ok": 90,
-      "upstream/store/rate_limited": 10,
-      "upstream/store/cache_hit": 1_000,
       "sign_in/steam_openid/ok": 20,
       "sign_in/steam_openid/verification_failed": 5,
     };
@@ -38,14 +34,13 @@ describe("evaluateThresholds", () => {
       "steam_key_rejected",
       "steam_api_failures",
       "public_api_failures",
-      "store_throttled",
       "sign_in_failures",
       "error_log_full",
     ]);
   });
 
   it("ignores rates on tiny samples and flags daily volume", () => {
-    expect(evaluateThresholds({ "upstream/store/rate_limited": 3 }, 0)).toEqual([]);
+    expect(evaluateThresholds({ "upstream/public_api/rate_limited": 3 }, 0)).toEqual([]);
     expect(evaluateThresholds({ "tool/list_my_games/ok": 70_001 }, 0)).toEqual(["daily_volume"]);
   });
 });

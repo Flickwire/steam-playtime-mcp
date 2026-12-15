@@ -1,0 +1,219 @@
+{
+  "response": {
+    "store_items": [
+      {
+        "item_type": 0,
+        "id": 900010,
+        "success": 1,
+        "visible": true,
+        "name": "Harbour Ledger",
+        "appid": 900010,
+        "type": 0,
+        "tags": [
+          {
+            "tagid": 599,
+            "weight": 900
+          },
+          {
+            "tagid": 9,
+            "weight": 890
+          }
+        ],
+        "reviews": {
+          "summary_filtered": {
+            "review_count": 1200,
+            "percent_positive": 91,
+            "review_score": 8,
+            "review_score_label": "Very Positive"
+          }
+        },
+        "release": {
+          "steam_release_date": 1745478027
+        },
+        "best_purchase_option": {
+          "packageid": 101,
+          "purchase_option_name": "Harbour Ledger",
+          "final_price_in_cents": "1274",
+          "formatted_final_price": "\u00a312.74",
+          "formatted_original_price": "\u00a314.99",
+          "discount_pct": 15,
+          "active_discounts": [
+            {
+              "discount_amount": "1",
+              "discount_description": "#discount_desc_preset_special",
+              "discount_end_date": 1797530400
+            }
+          ],
+          "hide_discount_pct_for_compliance": false,
+          "included_game_count": 1,
+          "must_purchase_as_set": false,
+          "price_cannot_be_displayed_as_discount": false
+        },
+        "purchase_options": [
+          {
+            "packageid": 103,
+            "purchase_option_name": "Harbour Ledger Deluxe",
+            "final_price_in_cents": "1999",
+            "formatted_final_price": "\u00a319.99",
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 1,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          },
+          {
+            "packageid": 101,
+            "purchase_option_name": "Harbour Ledger",
+            "final_price_in_cents": "1274",
+            "formatted_final_price": "\u00a312.74",
+            "formatted_original_price": "\u00a314.99",
+            "discount_pct": 15,
+            "active_discounts": [
+              {
+                "discount_amount": "1",
+                "discount_description": "#discount_desc_preset_special",
+                "discount_end_date": 1797530400
+              }
+            ],
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 1,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          }
+        ],
+        "related_items": {
+          "demos": [
+            {
+              "appid": 900011
+            }
+          ]
+        },
+        "categories": {
+          "supported_player_categoryids": [2, 9, 38],
+          "feature_categoryids": [22, 62],
+          "controller_categoryids": [55, 28]
+        },
+        "basic_info": {
+          "short_description": "Balance the books of a <b>failing</b> harbour &amp; its gulls.",
+          "publishers": [
+            {
+              "name": "Tidewater"
+            }
+          ],
+          "developers": [
+            {
+              "name": "Tidewater Games"
+            },
+            {
+              "name": "Second Studio"
+            }
+          ]
+        }
+      },
+      {
+        "item_type": 0,
+        "id": 900020,
+        "success": 1,
+        "visible": true,
+        "name": "Permit Office",
+        "appid": 900020,
+        "type": 0,
+        "tags": [
+          {
+            "tagid": 599,
+            "weight": 900
+          },
+          {
+            "tagid": 123456,
+            "weight": 890
+          }
+        ],
+        "reviews": {
+          "summary_filtered": {
+            "review_count": 1501,
+            "percent_positive": 81,
+            "review_score": 8,
+            "review_score_label": "Very Positive"
+          }
+        },
+        "release": {
+          "steam_release_date": 1781869201
+        },
+        "best_purchase_option": {
+          "bundleid": 202,
+          "purchase_option_name": "Permits and Penguins",
+          "final_price_in_cents": "1470",
+          "formatted_final_price": "\u00a314.70",
+          "formatted_original_price": "\u00a325.63",
+          "discount_pct": 43,
+          "active_discounts": [
+            {
+              "discount_amount": "1",
+              "discount_description": "#discount_desc_preset_special",
+              "discount_end_date": 1797530400
+            }
+          ],
+          "hide_discount_pct_for_compliance": false,
+          "included_game_count": 2,
+          "must_purchase_as_set": false,
+          "price_cannot_be_displayed_as_discount": false
+        },
+        "purchase_options": [
+          {
+            "bundleid": 202,
+            "purchase_option_name": "Permits and Penguins",
+            "final_price_in_cents": "1470",
+            "formatted_final_price": "\u00a314.70",
+            "formatted_original_price": "\u00a325.63",
+            "discount_pct": 43,
+            "active_discounts": [
+              {
+                "discount_amount": "1",
+                "discount_description": "#discount_desc_preset_special",
+                "discount_end_date": 1797530400
+              }
+            ],
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 2,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          },
+          {
+            "packageid": 102,
+            "purchase_option_name": "Permit Office",
+            "final_price_in_cents": "1499",
+            "formatted_final_price": "\u00a314.99",
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 1,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          },
+          {
+            "bundleid": 203,
+            "purchase_option_name": "Permit Office Supporter Edition",
+            "final_price_in_cents": "1299",
+            "formatted_final_price": "\u00a312.99",
+            "hide_discount_pct_for_compliance": false,
+            "included_game_count": 1,
+            "must_purchase_as_set": false,
+            "price_cannot_be_displayed_as_discount": false
+          }
+        ],
+        "categories": {
+          "supported_player_categoryids": [2],
+          "controller_categoryids": [18]
+        },
+        "basic_info": {
+          "short_description": "Stamp permits."
+        }
+      },
+      {
+        "item_type": 0,
+        "id": 999999999,
+        "success": 15,
+        "visible": false,
+        "name": "",
+        "appid": 0
+      }
+    ]
+  }
+}

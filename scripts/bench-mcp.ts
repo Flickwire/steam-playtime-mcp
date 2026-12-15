@@ -34,7 +34,8 @@ function deps(lib: OwnedLibrary): ToolDeps {
   return {
     getLibrary: async () => lib,
     getWishlist: async () => ({ totalMatching: 0, items: [], visible: true }),
-    getTagNames: async () => ({}),
+    getTagNames: async () => ({ 19: "Action", 599: "Simulation", 1662: "Survival", 3843: "Online Co-Op" }),
+    getTags: async (appids) => new Map(appids.map((appid) => [appid, [19, 599, 1662, 3843]])),
     getStoreDetails: async () => [],
     allowCall: async () => true,
     record: () => {},
@@ -80,7 +81,13 @@ const cases: [string, Request][] = [
   ],
   [
     "list_my_games (50, by name)",
-    await capture((client) => client.callTool({ name: "list_my_games", arguments: { sort: "name" } })),
+    await capture((client) =>
+      client.callTool({ name: "list_my_games", arguments: { sort: "name", limit: 50 } }),
+    ),
+  ],
+  [
+    "list_my_games (1,000, recent)",
+    await capture((client) => client.callTool({ name: "list_my_games", arguments: { limit: 1_000 } })),
   ],
 ];
 

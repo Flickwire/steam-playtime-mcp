@@ -1,6 +1,8 @@
 import { STEAM_PRIVACY_URL } from "../config.ts";
-import type { Price, TagNames, WishlistItem, WishlistPage, WishlistQuery } from "../steam/wishlist.ts";
+import type { TagNames } from "../steam/items.ts";
+import type { WishlistItem, WishlistPage, WishlistQuery } from "../steam/wishlist.ts";
 import { encodeCursor } from "./cursor.ts";
+import { factsView } from "./item-view.ts";
 
 /** The wishlist tool's answer. Pure functions: no I/O. */
 
@@ -13,38 +15,14 @@ export const wishlistQueryKey = (query: Omit<WishlistQuery, "offset">): string =
     "|",
   );
 
-const priceView = (price: Price) => ({
-  price: price.formatted,
-  discount_percent: price.discountPercent,
-  ...(price.discountEnds ? { discount_ends: price.discountEnds } : {}),
+const itemView = (item: WishlistItem, tags: TagNames) => ({
+  appid: item.appid,
+  name: item.name,
+  rank: item.rank,
+  added: item.addedOn,
+  ...factsView(item, tags),
+  ...(item.available ? {} : { unavailable_in_country: true }),
 });
-
-/** One row. Facts that are usually false or absent are left out rather than spelled out, to keep pages small. */
-function itemView(item: WishlistItem, tags: TagNames) {
-  const tagNames = item.tagIds.flatMap((id) => tags[id] ?? []);
-  return {
-    appid: item.appid,
-    name: item.name,
-    rank: item.rank,
-    added: item.addedOn,
-    release_date: item.releaseDate,
-    coming_soon: item.comingSoon,
-    ...(tagNames.length > 0 ? { tags: tagNames } : {}),
-    reviews: item.reviews && {
-      label: item.reviews.label,
-      percent_positive: item.reviews.percentPositive,
-      count: item.reviews.count,
-    },
-    ...(item.price ? priceView(item.price) : { price: item.isFree ? "Free" : null }),
-    ...(item.bundle
-      ? { bundle: { name: item.bundle.name, games: item.bundle.gameCount, ...priceView(item.bundle) } }
-      : {}),
-    ...(item.earlyAccess ? { early_access: true } : {}),
-    ...(item.hasDemo ? { has_demo: true } : {}),
-    ...(item.isDlc ? { is_dlc: true } : {}),
-    ...(item.available ? {} : { unavailable_in_country: true }),
-  };
-}
 
 export function wishlistView(
   page: WishlistPage & { visible: boolean },

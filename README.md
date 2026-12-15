@@ -31,17 +31,18 @@ Only the signed-in user's own data, via Steam's official Web API:
 With the separate `playlog:wishlist` permission, also the wishlist: each game's app ID, rank and date
 added, from `IWishlistService/GetWishlistSortedFiltered`. That call is made without Playlog's API key.
 
-Plus public store details (genres, tags, categories, release date, reviews, price) for those games and
-others Claude asks about. Nothing else: no friends, achievements, inventory or profile details.
+Plus public store details (tags, player modes, release date, reviews, price) from
+`IStoreBrowseService/GetItems`, also without the key, for games Claude asks about and for the most-played
+games, to work out the taste profile. Nothing else: no friends, achievements, inventory or profile details.
 
 ## Tools
 
 | Tool                | What it returns                                                                                                                                        |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `get_play_summary`  | Library shape in one call: counts, hours, and up to 15 games each for five lists (below)                                                               |
-| `list_my_games`     | Per-game hours and last-played dates; sort by recent, most or least played, or name; filter; 1–200 rows per page                                       |
+| `get_play_summary`  | Library shape in one call: counts, hours, up to 15 games each for five lists, and a taste profile (below)                                              |
+| `list_my_games`     | Hours and last-played dates as compact rows; search by name, sort by recent, most or least played, or name; filter; 1–1,000 rows per page              |
 | `list_my_wishlist`  | Wishlisted games with rank, date added, release date, tags, reviews and local price; sort, filter (on sale, released, has a demo); 1–100 rows per page |
-| `get_store_details` | Public store details (genres, categories, release date, description) for 1–10 app IDs                                                                  |
+| `get_store_details` | For 1–25 app IDs: whether the user owns it, then tags, player modes, developers, release date, reviews, local price and description                    |
 
 The summary's lists:
 
@@ -52,10 +53,22 @@ The summary's lists:
 - **tried_and_dropped**: under 2 hours in total and not played for 180 days.
 - **never_launched**: newest app IDs first (Steam gives no purchase date).
 
-Two things to know about `list_my_wishlist`:
+The **taste profile** (`taste`) turns hours into store tags. Ranking tags by hours alone says
+"Singleplayer, Action, Multiplayer" about nearly everyone, so each tag's share of the library is compared
+with its share of all Steam games, and what stands out comes first. It covers the 60 most-played games for
+all time and up to 40 played in the last 12 months. Steam's side of the comparison is a committed table
+(`src/steam/tag-baseline.ts`); refresh it now and then with `npm run tags:baseline`, which takes two
+minutes. If Steam doesn't supply the tags, the summary comes without a profile.
+
+**Keeping calls down.** Answers are shaped so Claude rarely needs to page through a library:
+`get_store_details` says whether each game is owned, `list_my_games` can search, and its rows are arrays
+rather than objects, so most libraries fit in one page.
+
+Two things to know about prices, in both `list_my_wishlist` and `get_store_details`, and one about wishlists:
 
 - Steam's best offer for a game is sometimes a bundle with other games. The tool reports the game's own
   price and discount, and the bundle separately, so a bundle's 43% off isn't mistaken for a sale.
+- Prices are for the country in the call, US unless Claude passes another.
 - A private wishlist and an empty one look the same from outside, so the tool says it could be either.
 
 All tools are read-only (`readOnlyHint`, `idempotentHint`, `openWorldHint`) and never take a SteamID:
@@ -72,10 +85,10 @@ One Cloudflare Worker on `playlog.blueskye.co.uk`:
 - **MCP endpoint** at `/mcp`: the official TypeScript SDK's stateless handler, serving the 2026-07-28
   protocol and 2025-era clients through its stateless fallback. A fresh server per request, after
   an Origin check and bearer-token verification (signature, issuer, audience, expiry, scope).
-- **Steam client** that trims the library to five fields per game and caches it for 15 minutes. The
-  wishlist isn't cached: Steam sorts, filters and pages it, so each tool call is one request. Valve lists
-  `IWishlistService` but doesn't document how it behaves; `src/steam/wishlist.ts` records what the code
-  relies on.
+- **Steam client** that trims the library to five fields per game and caches it for 15 minutes. Store data
+  and wishlists aren't cached: each tool call needs one request for a whole batch or page. Both come from
+  services Valve lists but doesn't document; `src/steam/items.ts` and `src/steam/wishlist.ts` record what
+  the code relies on.
 - **Scopes:** every token needs `playlog:read`; only `list_my_wishlist` needs `playlog:wishlist`.
   Connections approved before 0.2.0 were told their wishlist wouldn't be read, so they keep working
   without it and get a message saying how to add it.
@@ -162,9 +175,12 @@ handler, the JSON-RPC exchange and the tool's work.
 
 | Request                      | 500 games | 5,000 games | 20,000 games |
 | ---------------------------- | --------- | ----------- | ------------ |
-| `tools/list`                 | 0.6 ms    | 0.5 ms      | 0.4 ms       |
-| `get_play_summary`           | 0.5 ms    | 0.6 ms      | 1.1 ms       |
-| `list_my_games`, 50 rows A–Z | 0.7 ms    | 1.6 ms      | 5.0 ms       |
+| `tools/list`                 | 0.8 ms    | 0.7 ms      | 0.6 ms       |
+| `get_play_summary`           | 0.6 ms    | 1.2 ms      | 3.3 ms       |
+| `list_my_games`, 50 rows A–Z | 0.8 ms    | 1.6 ms      | 5.4 ms       |
+| `list_my_games`, 1,000 rows  | 1.1 ms    | 1.6 ms      | 2.8 ms       |
+
+`get_play_summary` also parses up to 70 KB of tags from Steam, which adds about 0.2 ms.
 
 So a typical tool call on a 5,000-game library costs about 2 ms of CPU with the cache warm, plus
 token verification. Libraries much past 5,000 games can exceed the free plan on a cache miss, where
@@ -208,7 +224,7 @@ tokens or the API key:
   sign-in, with IDs and URLs scrubbed from the message.
 - **Daily job** (03:17 UTC): prunes old rows, writes yesterday's counts to `daily_summary`, and logs an
   `alert` line for each threshold crossed (rejected API key, Steam failures over 5% with or without the
-  key, store throttling over 5%, sign-in failures over 10%, over 70,000 calls a day, or a full error
+  key, sign-in failures over 10%, over 70,000 calls a day, or a full error
   log). It reads Analytics Engine when `ANALYTICS_ACCOUNT_ID` and `ANALYTICS_API_TOKEN` are set, and
   otherwise summarises `error_log` alone.
 

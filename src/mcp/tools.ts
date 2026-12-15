@@ -3,16 +3,13 @@ import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { STEAM_PRIVACY_URL, VERSION } from "../config.ts";
 import { SteamError } from "../steam/errors.ts";
+import type { TagNames } from "../steam/items.ts";
+import { DEFAULT_COUNTRY } from "../steam/items.ts";
 import type { OwnedLibrary } from "../steam/owned.ts";
 import type { StoreResult } from "../steam/store.ts";
 import { MAX_STORE_APPIDS } from "../steam/store.ts";
-import type { TagNames, WishlistPage, WishlistQuery } from "../steam/wishlist.ts";
-import {
-  DEFAULT_COUNTRY,
-  WISHLIST_DEFAULT_LIMIT,
-  WISHLIST_MAX_LIMIT,
-  WISHLIST_SORTS,
-} from "../steam/wishlist.ts";
+import type { WishlistPage, WishlistQuery } from "../steam/wishlist.ts";
+import { WISHLIST_DEFAULT_LIMIT, WISHLIST_MAX_LIMIT, WISHLIST_SORTS } from "../steam/wishlist.ts";
 import { InvalidCursorError, decodeCursor } from "./cursor.ts";
 import {
   DROPPED_IDLE_DAYS,
@@ -25,6 +22,8 @@ import {
   listGames,
   summarise,
 } from "./library.ts";
+import { storeView } from "./store.ts";
+import { TASTE_LIST_SIZE, tasteAppids, tasteGames, tasteProfile } from "./taste.ts";
 import { wishlistQueryKey, wishlistView } from "./wishlist.ts";
 
 export const TOOL_NAMES = [
@@ -79,7 +78,9 @@ export interface ToolDeps {
   /** Throws WishlistNotGrantedError when the connection doesn't cover the wishlist. */
   getWishlist(query: WishlistQuery): Promise<WishlistPage & { visible: boolean }>;
   getTagNames(): Promise<TagNames>;
-  getStoreDetails(appids: readonly number[]): Promise<StoreResult[]>;
+  getStoreDetails(appids: readonly number[], country: string): Promise<StoreResult[]>;
+  /** Store tags by app ID; empty when Steam doesn't supply them. */
+  getTags(appids: readonly number[]): Promise<Map<number, number[]>>;
   /** Per-grant rate limit: false when this grant has used its tool calls for the minute. */
   allowCall(): Promise<boolean>;
   record(event: ToolCallEvent): void;
@@ -153,6 +154,36 @@ async function run(deps: ToolDeps, tool: ToolName, body: () => Promise<unknown>)
   }
 }
 
+const countryInput = z
+  .string()
+  .regex(/^[A-Za-z]{2}$/)
+  .default(DEFAULT_COUNTRY)
+  .describe(
+    `The user's two-letter country code (e.g. GB), for local prices. Defaults to ${DEFAULT_COUNTRY}, so pass it if you know it.`,
+  );
+
+/** The summary, with what the hours say about taste when Steam supplies the tags. */
+async function playSummary(deps: ToolDeps): Promise<object> {
+  const library = await deps.getLibrary();
+  const summary = summarise(library, deps.now());
+  const games = tasteGames(library, deps.now());
+  const appids = tasteAppids(games);
+  if (appids.length === 0) return summary;
+  const [tags, names] = await Promise.all([deps.getTags(appids), deps.getTagNames()]);
+  const taste = tasteProfile(games, tags, names);
+  return taste ? { ...summary, taste } : summary;
+}
+
+/** The library if it can be read. Store details are public, so a private library must not block them. */
+async function libraryOrNull(deps: ToolDeps): Promise<OwnedLibrary | null> {
+  try {
+    return await deps.getLibrary();
+  } catch (error) {
+    if (error instanceof SteamError) return null;
+    throw error;
+  }
+}
+
 const listInput = z.object({
   sort: z
     .enum(SORTS)
@@ -160,12 +191,19 @@ const listInput = z.object({
     .describe(
       "recent: last played first. most_played / least_played: by lifetime hours (least_played includes never-launched games). name: A–Z.",
     ),
+  search: z.string().max(100).optional().describe("Only games whose name contains this, in any case."),
   min_hours: z
     .number()
     .min(0)
     .max(1_000_000)
     .optional()
     .describe("Only games with at least this many hours."),
+  max_hours: z
+    .number()
+    .min(0)
+    .max(1_000_000)
+    .optional()
+    .describe("Only games with at most this many hours; 0 for never launched."),
   played_since: z.iso
     .date()
     .optional()
@@ -185,13 +223,7 @@ const wishlistInput = z.object({
   on_sale: z.boolean().default(false).describe("Only games with a discount, alone or in a bundle."),
   released_only: z.boolean().default(false).describe("Leave out games that aren't out yet."),
   has_demo: z.boolean().default(false).describe("Only games with a demo."),
-  country: z
-    .string()
-    .regex(/^[A-Za-z]{2}$/)
-    .default(DEFAULT_COUNTRY)
-    .describe(
-      `The user's two-letter country code (e.g. GB), for local prices. Defaults to ${DEFAULT_COUNTRY}, so pass it if you know it.`,
-    ),
+  country: countryInput,
   limit: z.int().min(1).max(WISHLIST_MAX_LIMIT).default(WISHLIST_DEFAULT_LIMIT),
   cursor: z.string().max(200).optional().describe("next_cursor from the previous page."),
 });
@@ -202,6 +234,7 @@ const storeInput = z.object({
     .min(1)
     .max(MAX_STORE_APPIDS)
     .describe("Steam app IDs, from the other tools or the store URL."),
+  country: countryInput,
 });
 
 /** A fresh server per request (stateless transport); `deps` carries the signed-in user. */
@@ -211,8 +244,9 @@ export function createServer(deps: ToolDeps): McpServer {
     {
       instructions:
         "Read-only access to the signed-in user's Steam library, play history and wishlist, for game recommendations. " +
-        "Start with get_play_summary; page through list_my_games for detail; use list_my_wishlist for games they " +
-        "already want; use get_store_details for genres. " +
+        "Start with get_play_summary, which includes a taste profile; use list_my_wishlist for games they already " +
+        "want. Check candidates with get_store_details, which says whether they're owned, so there is no need to " +
+        "page through list_my_games for that. " +
         UNTRUSTED,
     },
   );
@@ -227,10 +261,14 @@ export function createServer(deps: ToolDeps): McpServer {
         `(played in the last 2 weeks, with at least ${RETURNED_MIN_PRIOR_SHARE * 100}% of its hours from before then), ` +
         `tried_and_dropped (under ${DROPPED_MAX_MINUTES / 60} hours and not played for ${DROPPED_IDLE_DAYS} days) ` +
         "and never_launched (newest app IDs first; Steam gives no purchase date). as_of says how fresh the data is " +
-        `(up to 15 minutes old). ${UNTRUSTED}`,
+        "(up to 15 minutes old). " +
+        `taste, when present, has up to ${TASTE_LIST_SIZE} store tags for all time and for games played in the last 12 ` +
+        "months: how many of their games and lifetime hours carry each tag, and how many times more common it is in " +
+        "their play than across Steam. Compare the two lists for shifts in taste. " +
+        UNTRUSTED,
       annotations: READ_ONLY,
     },
-    () => run(deps, "get_play_summary", async () => summarise(await deps.getLibrary(), deps.now())),
+    () => run(deps, "get_play_summary", () => playSummary(deps)),
   );
 
   server.registerTool(
@@ -238,8 +276,10 @@ export function createServer(deps: ToolDeps): McpServer {
     {
       title: "List my Steam games with playtime",
       description:
-        "One row per owned game: appid, name, hours_total, hours_2weeks, last_played (date or null). " +
-        `Sort, filter and page through the library, ${LIST_MAX_LIMIT} rows at most per page. ${UNTRUSTED}`,
+        "One row per owned game, as an array in the order columns gives; hours_2weeks is left off when it is 0. " +
+        "Search by name, sort and filter. To check whether particular games are owned, search here or use " +
+        `get_store_details rather than listing everything. Up to ${LIST_MAX_LIMIT} rows per page, so ask for a high ` +
+        `limit if you do need the whole library. ${UNTRUSTED}`,
       inputSchema: listInput,
       annotations: READ_ONLY,
     },
@@ -247,7 +287,9 @@ export function createServer(deps: ToolDeps): McpServer {
       run(deps, "list_my_games", async () =>
         listGames(await deps.getLibrary(), {
           sort: args.sort,
+          search: args.search,
           minHours: args.min_hours,
+          maxHours: args.max_hours,
           playedSince: args.played_since,
           limit: args.limit,
           cursor: args.cursor,
@@ -289,35 +331,26 @@ export function createServer(deps: ToolDeps): McpServer {
   server.registerTool(
     "get_store_details",
     {
-      title: "Look up public Steam store details",
+      title: "Look up Steam store details",
       description:
-        `Public store facts for 1–${MAX_STORE_APPIDS} games: name, type, genres, categories, release date, ` +
-        "short description and store URL. No user data. Each app succeeds or fails on its own. " +
-        UNTRUSTED,
+        `For 1–${MAX_STORE_APPIDS} games in one call: whether the user owns it and their hours in it (owned is left ` +
+        "out for DLC and soundtracks, which Steam doesn't list, and games they marked private look unowned), then public " +
+        "store facts: player tags (most voted first), player modes such as Online Co-op, developers, release date, review " +
+        "summary, price and short description. price and discount_percent are for the game alone; bundle, when present, " +
+        "is a better offer that includes other games. type is given only when it isn't a game. " +
+        `The store page is https://store.steampowered.com/app/<appid>/. ${UNTRUSTED}`,
       inputSchema: storeInput,
       annotations: READ_ONLY,
     },
     (args) =>
       run(deps, "get_store_details", async () => {
-        const results = await deps.getStoreDetails(args.appids);
-        return {
-          apps: results.map((result) => {
-            if (result.status === "not_found") return { appid: result.appid, error: "not_found" };
-            if (result.status === "error") return { appid: result.appid, error: result.error };
-            const { details } = result;
-            return {
-              appid: details.appid,
-              name: details.name,
-              type: details.type,
-              genres: details.genres,
-              categories: details.categories,
-              release_date: details.releaseDate,
-              coming_soon: details.comingSoon,
-              short_description: details.shortDescription,
-              store_url: details.storeUrl,
-            };
-          }),
-        };
+        const country = args.country.toUpperCase();
+        const [results, names, library] = await Promise.all([
+          deps.getStoreDetails(args.appids, country),
+          deps.getTagNames(),
+          libraryOrNull(deps),
+        ]);
+        return storeView(results, country, names, library);
       }),
   );
 

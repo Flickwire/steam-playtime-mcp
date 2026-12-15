@@ -98,7 +98,7 @@ export async function logFailure(
   return true;
 }
 
-const UPSTREAM_SUCCESS = new Set(["ok", "cache_hit", "not_found"]);
+const UPSTREAM_SUCCESS = new Set(["ok", "cache_hit"]);
 
 export class Telemetry {
   readonly #options: TelemetryOptions;

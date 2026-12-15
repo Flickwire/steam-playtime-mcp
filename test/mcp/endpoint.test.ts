@@ -5,9 +5,9 @@ import * as z from "zod";
 import { MCP_RESOURCE, PUBLIC_ORIGIN } from "../../src/config.ts";
 import { MESSAGES } from "../../src/mcp/tools.ts";
 import { ownedKey } from "../../src/steam/cache.ts";
-import storeHades from "../fixtures/appdetails-1145360.json";
 import ownedGames from "../fixtures/owned-games.json";
 import ownedPrivate from "../fixtures/owned-private.json";
+import storeItems from "../fixtures/store-items.json";
 import tagList from "../fixtures/tag-list.json";
 import wishlist from "../fixtures/wishlist.json";
 import { SCOPES_BEFORE_WISHLIST, STEAM_ID, fakeOAuthPeers, issueTokens } from "../support/oauth.ts";
@@ -27,13 +27,10 @@ beforeEach(async () => {
       return Response.json(wishlist);
     }
     if (url.pathname.startsWith("/IStoreService/GetTagList/")) return Response.json(tagList);
+    if (url.pathname.startsWith("/IStoreBrowseService/GetItems/")) return Response.json(storeItems);
     if (url.hostname === "api.steampowered.com") {
       steam.ownedCalls += 1;
       return Response.json(steam.owned);
-    }
-    if (url.hostname === "store.steampowered.com") {
-      const appid = url.searchParams.get("appids") ?? "";
-      return Response.json(appid === "1145360" ? storeHades : { [appid]: { success: false } });
     }
     return undefined;
   });
@@ -61,14 +58,17 @@ const Summary = z.object({
   counts: z.object({ owned: z.number(), played: z.number(), never_launched: z.number() }),
   most_played: z.array(Game),
 });
-const Page = z.object({ games: z.array(Game), next_cursor: z.string().nullable() });
+const Page = z.object({
+  games: z.array(z.tuple([z.number(), z.string()]).rest(z.unknown())),
+  next_cursor: z.string().nullable(),
+});
 const Wishlist = z.object({
   country: z.string(),
   total_matching: z.number(),
   items: z.array(z.object({ name: z.string(), tags: z.array(z.string()).optional() })),
   next_cursor: z.string().nullable(),
 });
-const Store = z.object({ apps: z.array(z.record(z.string(), z.unknown())) });
+const Store = z.object({ country: z.string(), apps: z.array(z.record(z.string(), z.unknown())) });
 
 const textOf = (result: unknown): string =>
   TextResult.parse(result)
@@ -86,13 +86,15 @@ async function callJson<T>(
   return schema.parse(JSON.parse(textOf(result)));
 }
 
-const appids = (page: z.infer<typeof Page>): number[] => page.games.map((game) => game.appid);
+const appids = (page: z.infer<typeof Page>): number[] => page.games.map(([appid]) => appid);
 
 async function waitForErrorRow(code: string): Promise<Record<string, unknown> | null> {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     // Polling: the row is written after the response, in waitUntil.
     // oxlint-disable-next-line no-await-in-loop
-    const row = await env.DB.prepare(`SELECT * FROM error_log WHERE code = ?1 ORDER BY id DESC LIMIT 1`)
+    const row = await env.DB.prepare(
+      `SELECT * FROM error_log WHERE kind = 'tool' AND code = ?1 ORDER BY id DESC LIMIT 1`,
+    )
       .bind(code)
       .first();
     if (row) return row;
@@ -196,18 +198,40 @@ describe("tools", () => {
 
   it("rejects out-of-range input before reaching Steam", async () => {
     const client = await connect((await issueTokens()).access_token);
-    const result = await client.callTool({ name: "list_my_games", arguments: { limit: 500 } });
+    const result = await client.callTool({ name: "list_my_games", arguments: { limit: 1_001 } });
     expect(result.isError).toBe(true);
     expect(steam.ownedCalls).toBe(0);
   });
 
-  it("returns public store details, app by app", async () => {
+  it("returns store details with whether each game is owned", async () => {
+    steam.owned = {
+      response: { game_count: 1, games: [{ appid: 900010, name: "x", playtime_forever: 90 }] },
+    };
     const client = await connect((await issueTokens()).access_token);
-    const details = await callJson(Store, client, "get_store_details", { appids: [1145360, 42] });
+    const details = await callJson(Store, client, "get_store_details", {
+      appids: [900010, 900020, 42],
+      country: "gb",
+    });
+    expect(details.country).toBe("GB");
     expect(details.apps).toEqual([
-      expect.objectContaining({ appid: 1145360, name: "Hades", genres: ["Action", "Indie", "RPG"] }),
+      expect.objectContaining({
+        appid: 900010,
+        owned: true,
+        hours_total: 1.5,
+        tags: ["Simulation", "Strategy"],
+        player_modes: ["Single-player", "Co-op", "Online Co-op"],
+      }),
+      expect.objectContaining({ appid: 900020, owned: false, price: "£14.99", discount_percent: 0 }),
       { appid: 42, error: "not_found" },
     ]);
+  });
+
+  it("still returns store details when the library is private", async () => {
+    steam.owned = ownedPrivate;
+    const client = await connect((await issueTokens()).access_token);
+    const details = await callJson(Store, client, "get_store_details", { appids: [900010] });
+    expect(details.apps[0]).toMatchObject({ name: "Harbour Ledger" });
+    expect(details.apps[0]).not.toHaveProperty("owned");
   });
 
   it("reads the wishlist of the signed-in user, without the API key", async () => {

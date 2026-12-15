@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InvalidCursorError } from "../../src/mcp/cursor.ts";
-import { SUMMARY_LIST_SIZE, listGames, summarise, view } from "../../src/mcp/library.ts";
+import { LIST_MAX_LIMIT, SUMMARY_LIST_SIZE, listGames, summarise, view } from "../../src/mcp/library.ts";
 import type { GameRow, OwnedLibrary } from "../../src/steam/owned.ts";
 
 const NOW = Date.UTC(2026, 11, 14, 12);
@@ -81,6 +81,8 @@ describe("summarise", () => {
   });
 });
 
+const rowIds = (list: { games: [number, ...unknown[]][] }): number[] => list.games.map(([appid]) => appid);
+
 describe("listGames", () => {
   const games: GameRow[] = [
     [30, "zeta", 600, 0, daysAgo(10)],
@@ -96,24 +98,51 @@ describe("listGames", () => {
     ["least_played", [20, 10, 30, 40]],
     ["name", [10, 40, 20, 30]],
   ] as const)("sorts by %s", (sort, expected) => {
-    expect(appids(listGames(lib, { sort, limit: 50 }).games)).toEqual(expected);
+    expect(rowIds(listGames(lib, { sort, limit: 50 }))).toEqual(expected);
   });
 
   it("filters by minimum hours and last-played date", () => {
-    expect(appids(listGames(lib, { sort: "recent", limit: 50, minHours: 5 }).games)).toEqual([40, 30]);
+    expect(rowIds(listGames(lib, { sort: "recent", limit: 50, minHours: 5 }))).toEqual([40, 30]);
     const since = new Date((nowSeconds - 30 * DAY) * 1000).toISOString().slice(0, 10);
-    expect(appids(listGames(lib, { sort: "recent", limit: 50, playedSince: since }).games)).toEqual([40, 30]);
+    expect(rowIds(listGames(lib, { sort: "recent", limit: 50, playedSince: since }))).toEqual([40, 30]);
+  });
+
+  it("searches names in any case and caps hours, with 0 for never launched", () => {
+    expect(rowIds(listGames(lib, { sort: "name", limit: 50, search: " BETA " }))).toEqual([40, 20]);
+    expect(rowIds(listGames(lib, { sort: "name", limit: 50, maxHours: 1 }))).toEqual([10, 20]);
+    expect(rowIds(listGames(lib, { sort: "name", limit: 50, maxHours: 0 }))).toEqual([20]);
+    expect(listGames(lib, { sort: "name", limit: 50, search: "nope" }).total_matching).toBe(0);
+  });
+
+  it("sends compact rows that match the column names", () => {
+    const { columns, games: rows } = listGames(lib, { sort: "recent", limit: 50 });
+    expect(columns).toEqual(["appid", "name", "hours_total", "last_played", "hours_2weeks"]);
+    expect(rows[0]).toEqual([40, "beta 9", 100, "2026-12-13", 2]);
+    expect(rows[3]).toEqual([20, "beta 10", 0, null]);
+  });
+
+  it("fits 1,000 games in about 50 KB", () => {
+    const big = Array.from({ length: 1_000 }, (_, index): GameRow => [
+      3_000_000 + index,
+      `A Typical Game Title ${index}`,
+      index * 7,
+      0,
+      daysAgo(index),
+    ]);
+    const list = listGames(library(big), { sort: "recent", limit: LIST_MAX_LIMIT });
+    expect(list.next_cursor).toBeNull();
+    expect(JSON.stringify(list).length).toBeLessThan(55_000);
   });
 
   it("pages with an opaque cursor and does not reorder the cached rows", () => {
     const before = JSON.stringify(lib.games);
     const first = listGames(lib, { sort: "name", limit: 3 });
     expect(first.total_matching).toBe(4);
-    expect(appids(first.games)).toEqual([10, 40, 20]);
+    expect(rowIds(first)).toEqual([10, 40, 20]);
     expect(first.next_cursor).toEqual(expect.any(String));
 
     const second = listGames(lib, { sort: "name", limit: 3, cursor: first.next_cursor ?? "" });
-    expect(appids(second.games)).toEqual([30]);
+    expect(rowIds(second)).toEqual([30]);
     expect(second.next_cursor).toBeNull();
     expect(JSON.stringify(lib.games)).toBe(before);
   });

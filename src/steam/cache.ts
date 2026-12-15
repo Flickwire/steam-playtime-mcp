@@ -10,8 +10,7 @@
 const ORIGIN = "https://cache.playlog.internal";
 
 export const OWNED_TTL_SECONDS = 15 * 60;
-export const STORE_TTL_SECONDS = 24 * 60 * 60;
-export const STORE_NOT_FOUND_TTL_SECONDS = 60 * 60;
+export const TAG_NAMES_TTL_SECONDS = 24 * 60 * 60;
 
 export async function hashId(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -20,8 +19,6 @@ export async function hashId(value: string): Promise<string> {
 
 export const ownedKey = async (steamId: string): Promise<string> =>
   `${ORIGIN}/v1/owned/${await hashId(steamId)}`;
-
-export const storeKey = (appid: number): string => `${ORIGIN}/v1/store/${appid}`;
 
 export const TAG_NAMES_KEY = `${ORIGIN}/v1/tag-names`;
 

@@ -8,9 +8,10 @@ import {
   RETURNED_MIN_PRIOR_SHARE,
   SUMMARY_LIST_SIZE,
 } from "../../src/mcp/library.ts";
+import { TASTE_LIST_SIZE } from "../../src/mcp/taste.ts";
 import { TOOL_NAMES } from "../../src/mcp/tools.ts";
 import { ERROR_LOG_RETENTION_DAYS, SUMMARY_RETENTION_DAYS } from "../../src/monitoring/rollup.ts";
-import { OWNED_TTL_SECONDS, STORE_TTL_SECONDS } from "../../src/steam/cache.ts";
+import { OWNED_TTL_SECONDS, TAG_NAMES_TTL_SECONDS } from "../../src/steam/cache.ts";
 import { MAX_STORE_APPIDS } from "../../src/steam/store.ts";
 import { WISHLIST_MAX_LIMIT } from "../../src/steam/wishlist.ts";
 
@@ -52,7 +53,7 @@ describe("privacy policy", () => {
   it("states the retention periods the code enforces", async () => {
     const html = (await text("/privacy")).replaceAll(/\s+/g, " ");
     expect(html).toContain(`up to ${OWNED_TTL_SECONDS / 60} minutes`);
-    expect(html).toContain(`Up to ${STORE_TTL_SECONDS / 3600} hours`);
+    expect(html).toContain(`Up to ${TAG_NAMES_TTL_SECONDS / 3600} hours`);
     expect(html).toContain(`Access tokens ${TOKEN_LIFETIMES.accessTokenSeconds / 3600} hour`);
     expect(html).toContain(`after ${TOKEN_LIFETIMES.refreshTokenIdleSeconds / DAY} days unused`);
     expect(html).toContain(`at most ${TOKEN_LIFETIMES.grantMaxAgeSeconds / DAY} days`);
@@ -76,7 +77,8 @@ describe("docs", () => {
     expect(html).toContain(
       `under ${DROPPED_MAX_MINUTES / 60} hours and not played for ${DROPPED_IDLE_DAYS} days`,
     );
-    expect(html).toContain(`up to ${LIST_MAX_LIMIT} rows per page`);
+    expect(html).toContain(`up to ${LIST_MAX_LIMIT.toLocaleString("en-GB")} rows per page`);
+    expect(html).toContain(`up to ${TASTE_LIST_SIZE} tags`);
     expect(html).toContain(`with a demo; up to ${WISHLIST_MAX_LIMIT} rows per page`);
     expect(html).toContain(`up to ${MAX_STORE_APPIDS} games`);
     expect(html).toContain(`${OWNED_TTL_SECONDS / 60} minutes old`);

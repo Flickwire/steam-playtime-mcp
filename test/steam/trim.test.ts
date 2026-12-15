@@ -9,12 +9,11 @@ import {
   trimOwnedGames,
 } from "../../src/steam/owned.ts";
 import { cleanText, htmlToText } from "../../src/steam/sanitise.ts";
-import { trimAppDetails } from "../../src/steam/store.ts";
-import storeNotFound from "../fixtures/appdetails-not-found.json";
-import storeHades from "../fixtures/appdetails-1145360.json";
+import { MAX_TAG_APPIDS, storeDetailsRequest, tagsRequest, trimStoreDetails } from "../../src/steam/store.ts";
 import ownedEmpty from "../fixtures/owned-empty.json";
 import ownedGames from "../fixtures/owned-games.json";
 import ownedPrivate from "../fixtures/owned-private.json";
+import storeItems from "../fixtures/store-items.json";
 
 const FETCHED_AT = 1_765_700_000_000;
 
@@ -74,41 +73,59 @@ describe("trimOwnedGames", () => {
   });
 });
 
-describe("trimAppDetails", () => {
+describe("trimStoreDetails", () => {
   it("keeps public store facts and turns HTML into plain text", () => {
-    expect(trimAppDetails(1145360, storeHades)).toEqual({
-      appid: 1145360,
-      name: "Hades",
-      type: "game",
-      genres: ["Action", "Indie", "RPG"],
-      categories: ["Single-player", "Steam Achievements", "Full controller support"],
-      releaseDate: "17 Sep, 2020",
-      comingSoon: false,
-      shortDescription:
-        "Defy the god of the dead as you hack and slash out of the Underworld in this rogue-like dungeon crawler from the creators of Bastion & Transistor.",
-      storeUrl: "https://store.steampowered.com/app/1145360/",
+    const [found] = trimStoreDetails(storeItems, [900010]);
+    expect(found).toEqual({
+      appid: 900010,
+      status: "ok",
+      details: {
+        appid: 900010,
+        name: "Harbour Ledger",
+        type: "game",
+        tagIds: [599, 9],
+        playerModes: ["Single-player", "Co-op", "Online Co-op"],
+        controller: "full",
+        developers: ["Tidewater Games", "Second Studio"],
+        releaseDate: "2025-04-24",
+        comingSoon: false,
+        earlyAccess: false,
+        hasDemo: true,
+        isFree: false,
+        reviews: { label: "Very Positive", percentPositive: 91, count: 1200 },
+        price: { formatted: "£12.74", discountPercent: 15, discountEnds: "2026-12-17" },
+        bundle: null,
+        shortDescription: "Balance the books of a failing harbour & its gulls.",
+      },
     });
   });
 
-  it("drops repeated categories", () => {
-    const body = structuredClone(storeHades);
-    const data = body["1145360"].data;
-    data.categories = [...data.categories, ...data.categories];
-    expect(trimAppDetails(1145360, body)?.categories).toEqual([
-      "Single-player",
-      "Steam Achievements",
-      "Full controller support",
+  it("answers in the order asked, whatever Steam leaves out", () => {
+    const results = trimStoreDetails(storeItems, [999999999, 900020, 42]);
+    expect(results.map(({ appid, status }) => [appid, status])).toEqual([
+      [999999999, "not_found"],
+      [900020, "ok"],
+      [42, "not_found"],
     ]);
   });
 
-  it("returns null when Steam reports success: false", () => {
-    expect(trimAppDetails(999999999, storeNotFound)).toBeNull();
+  it("always names a country, because Steam answers with nothing without one", () => {
+    expect(JSON.parse(storeDetailsRequest([1, 2], "GB"))).toMatchObject({
+      ids: [{ appid: 1 }, { appid: 2 }],
+      context: { country_code: "GB" },
+    });
   });
 
-  it("rejects a body without the requested app", () => {
-    expect(() => trimAppDetails(42, storeHades)).toThrowError(
+  it("rejects an answer without items, which is what a missing country gives", () => {
+    expect(() => trimStoreDetails({ response: {} }, [1])).toThrowError(
       expect.objectContaining({ code: "bad_response" }),
     );
+  });
+
+  it("keeps a full batch of tag lookups well inside Steam's URL limit", () => {
+    const longest = Array.from({ length: MAX_TAG_APPIDS }, (_, index) => 9_999_999 - index);
+    const query = new URLSearchParams({ input_json: tagsRequest(longest, "US") }).toString();
+    expect(query.length).toBeLessThan(5_000);
   });
 });
 

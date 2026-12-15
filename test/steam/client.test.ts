@@ -4,10 +4,9 @@ import { SteamClient } from "../../src/steam/client.ts";
 import type { UpstreamEvent } from "../../src/steam/errors.ts";
 import { SteamError } from "../../src/steam/errors.ts";
 import type { WishlistQuery } from "../../src/steam/wishlist.ts";
-import storeNotFound from "../fixtures/appdetails-not-found.json";
-import storeHades from "../fixtures/appdetails-1145360.json";
 import ownedGames from "../fixtures/owned-games.json";
 import ownedPrivate from "../fixtures/owned-private.json";
+import storeItems from "../fixtures/store-items.json";
 import tagList from "../fixtures/tag-list.json";
 import wishlist from "../fixtures/wishlist.json";
 
@@ -163,59 +162,45 @@ describe("SteamClient.getOwnedGames", () => {
   });
 });
 
+const ids = (length: number): number[] => Array.from({ length }, (_, index) => index + 1);
+
 describe("SteamClient.getStoreDetails", () => {
-  it("returns found, missing and failed apps side by side", async () => {
-    const harness = setup((url) => {
-      const appid = url.searchParams.get("appids");
-      if (appid === "1145360") return json(storeHades);
-      if (appid === "999999999") return json(storeNotFound);
-      return new Response("slow down", { status: 403 });
-    });
-    const results = await (await harness.client()).getStoreDetails([1145360, 999999999, 1145360, 7]);
+  it("looks up a whole batch in one call, without the API key", async () => {
+    const harness = setup(() => json(storeItems));
+    const results = await (await harness.client()).getStoreDetails([900010, 999999999, 900010], "GB");
 
-    const [hades, ...rest] = results;
-    expect(hades).toMatchObject({ appid: 1145360, status: "ok", details: { name: "Hades" } });
-    expect(rest).toEqual([
+    expect(results).toMatchObject([
+      { appid: 900010, status: "ok", details: { name: "Harbour Ledger" } },
       { appid: 999999999, status: "not_found" },
-      { appid: 7, status: "error", error: "rate_limited" },
     ]);
-    expect(harness.calls).toHaveLength(3);
-    expect(harness.calls.every((url) => !url.searchParams.has("key"))).toBe(true);
-  });
-
-  it("caches found and not-found apps", async () => {
-    const harness = setup((url) =>
-      json(url.searchParams.get("appids") === "1145360" ? storeHades : storeNotFound),
-    );
-    const client = await harness.client();
-    await client.getStoreDetails([1145360, 999999999]);
-    await harness.settle();
-    await client.getStoreDetails([1145360, 999999999]);
-
-    expect(harness.calls).toHaveLength(2);
-    expect(harness.events.filter((event) => event.outcome === "cache_hit")).toHaveLength(2);
-  });
-
-  it("does not cache failures", async () => {
-    let fail = true;
-    const harness = setup(() => (fail ? new Response("", { status: 502 }) : json(storeHades)));
-    const client = await harness.client();
-    await expect(client.getStoreDetails([1145360])).resolves.toEqual([
-      { appid: 1145360, status: "error", error: "steam_unavailable" },
+    expect(harness.calls).toHaveLength(1);
+    expect(harness.calls[0]?.href).not.toContain(API_KEY);
+    expect(harness.events).toEqual([
+      expect.objectContaining({ upstream: "public_api", outcome: "ok", status: 200 }),
     ]);
-    await harness.settle();
-    fail = false;
-    await expect(client.getStoreDetails([1145360])).resolves.toMatchObject([{ status: "ok" }]);
   });
 
-  it("accepts between 1 and 10 positive integer IDs", async () => {
-    const client = await setup(() => json(storeHades)).client();
-    await expect(client.getStoreDetails([])).rejects.toThrow(RangeError);
-    await expect(client.getStoreDetails(Array.from({ length: 11 }, (_, index) => index + 1))).rejects.toThrow(
-      RangeError,
+  it("accepts between 1 and 25 positive integer IDs", async () => {
+    const client = await setup(() => json(storeItems)).client();
+    await expect(client.getStoreDetails(ids(25), "GB")).resolves.toHaveLength(25);
+    await expect(client.getStoreDetails(ids(26), "GB")).rejects.toThrow(RangeError);
+    await expect(client.getStoreDetails([], "GB")).rejects.toThrow(RangeError);
+    await expect(client.getStoreDetails([1.5], "GB")).rejects.toThrow(RangeError);
+    await expect(client.getStoreDetails([-3], "GB")).rejects.toThrow(RangeError);
+  });
+});
+
+describe("SteamClient.getTags", () => {
+  it("reads tags by app ID, and carries on without them when Steam fails", async () => {
+    const working = setup(() => json(storeItems));
+    expect(await (await working.client()).getTags([900010, 5])).toEqual(
+      new Map([
+        [900010, [599, 9]],
+        [900020, [599, 123456]],
+      ]),
     );
-    await expect(client.getStoreDetails([1.5])).rejects.toThrow(RangeError);
-    await expect(client.getStoreDetails([-3])).rejects.toThrow(RangeError);
+    const failing = setup(() => new Response("", { status: 500 }));
+    expect(await (await failing.client()).getTags([900010])).toEqual(new Map());
   });
 });
 

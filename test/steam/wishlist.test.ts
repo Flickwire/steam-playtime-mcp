@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { NO_WISHLIST_NOTE, wishlistView } from "../../src/mcp/wishlist.ts";
 import { SteamError } from "../../src/steam/errors.ts";
+import { trimTagNames } from "../../src/steam/items.ts";
 import type { WishlistQuery } from "../../src/steam/wishlist.ts";
-import { trimTagNames, trimWishlist, trimWishlistCount, wishlistRequest } from "../../src/steam/wishlist.ts";
+import { trimWishlist, trimWishlistCount, wishlistRequest } from "../../src/steam/wishlist.ts";
 import tagList from "../fixtures/tag-list.json";
 import wishlist from "../fixtures/wishlist.json";
 
@@ -62,7 +63,7 @@ describe("trimWishlist", () => {
       rank: 1,
       addedOn: "2023-11-14",
       available: true,
-      isDlc: false,
+      type: "game",
       tagIds: [599, 9],
       reviews: { label: "Very Positive", percentPositive: 91, count: 1200 },
       releaseDate: "2025-04-24",
@@ -104,6 +105,7 @@ describe("trimWishlist", () => {
             appid: 1,
             store_item: {
               success: 1,
+              visible: true,
               is_coming_soon: true,
               release: { steam_release_date: 1806476400, coming_soon_display: display },
             },
@@ -124,7 +126,7 @@ describe("trimWishlist", () => {
 
   it("marks free games, DLC and games with no store page in this country", () => {
     expect(item(900060)).toMatchObject({ isFree: true, price: null });
-    expect(item(900070)).toMatchObject({ isDlc: true, price: { formatted: "£6.29" } });
+    expect(item(900070)).toMatchObject({ type: "dlc", price: { formatted: "£6.29" } });
     expect(item(900080)).toMatchObject({ name: "App 900080", available: false });
   });
 
@@ -138,7 +140,9 @@ describe("trimWishlist", () => {
       price_cannot_be_displayed_as_discount: true,
     };
     const body = {
-      response: { items: [{ appid: 1, store_item: { success: 1, best_purchase_option: option } }] },
+      response: {
+        items: [{ appid: 1, store_item: { success: 1, visible: true, best_purchase_option: option } }],
+      },
     };
     expect(trimWishlist(body, QUERY).items[0]?.price).toEqual({
       formatted: "£5.00",

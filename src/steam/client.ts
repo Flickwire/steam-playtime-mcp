@@ -1,20 +1,21 @@
-import {
-  JsonCache,
-  OWNED_TTL_SECONDS,
-  STORE_NOT_FOUND_TTL_SECONDS,
-  STORE_TTL_SECONDS,
-  TAG_NAMES_KEY,
-  ownedKey,
-  storeKey,
-} from "./cache.ts";
+import { JsonCache, OWNED_TTL_SECONDS, TAG_NAMES_KEY, TAG_NAMES_TTL_SECONDS, ownedKey } from "./cache.ts";
 import type { Upstream, UpstreamObserver } from "./errors.ts";
 import { SteamError } from "./errors.ts";
+import type { TagNames } from "./items.ts";
+import { DEFAULT_COUNTRY, trimTagNames } from "./items.ts";
 import type { OwnedLibrary } from "./owned.ts";
 import { readCachedLibrary, trimOwnedGames } from "./owned.ts";
-import type { StoreDetails, StoreResult } from "./store.ts";
-import { MAX_STORE_APPIDS, trimAppDetails } from "./store.ts";
-import type { TagNames, WishlistPage, WishlistQuery } from "./wishlist.ts";
-import { isFiltered, trimTagNames, trimWishlist, trimWishlistCount, wishlistRequest } from "./wishlist.ts";
+import type { StoreResult } from "./store.ts";
+import {
+  MAX_STORE_APPIDS,
+  MAX_TAG_APPIDS,
+  storeDetailsRequest,
+  tagsRequest,
+  trimStoreDetails,
+  trimTags,
+} from "./store.ts";
+import type { WishlistPage, WishlistQuery } from "./wishlist.ts";
+import { isFiltered, trimWishlist, trimWishlistCount, wishlistRequest } from "./wishlist.ts";
 
 export interface SteamClientOptions {
   apiKey: string;
@@ -31,11 +32,21 @@ const OWNED_GAMES_URL = "https://api.steampowered.com/IPlayerService/GetOwnedGam
 const WISHLIST_URL = "https://api.steampowered.com/IWishlistService/GetWishlistSortedFiltered/v1/";
 const WISHLIST_COUNT_URL = "https://api.steampowered.com/IWishlistService/GetWishlistItemCount/v1/";
 const TAG_LIST_URL = "https://api.steampowered.com/IStoreService/GetTagList/v1/";
-const APP_DETAILS_URL = "https://store.steampowered.com/api/appdetails";
+const STORE_ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
 const STEAM_ID = /^\d{17}$/;
 const DEFAULT_TIMEOUT_MS = 8_000;
 
-type CachedStore = { status: "ok"; details: StoreDetails } | { status: "not_found" };
+/** The app IDs without repeats, or a RangeError if they aren't a batch Steam will take. */
+function checkAppids(appids: readonly number[], max: number): number[] {
+  const unique = [...new Set(appids)];
+  if (unique.length === 0 || unique.length > max) {
+    throw new RangeError(`between 1 and ${max} app IDs are required`);
+  }
+  if (!unique.every((id) => Number.isSafeInteger(id) && id > 0)) {
+    throw new RangeError("app IDs must be positive integers");
+  }
+  return unique;
+}
 
 export class SteamClient {
   readonly #apiKey: string;
@@ -127,7 +138,7 @@ export class SteamClient {
     url.search = new URLSearchParams({ language: "english" }).toString();
     try {
       const names = await this.#call("public_api", url, trimTagNames);
-      this.#waitUntil(this.#cache.put(TAG_NAMES_KEY, names, STORE_TTL_SECONDS));
+      this.#waitUntil(this.#cache.put(TAG_NAMES_KEY, names, TAG_NAMES_TTL_SECONDS));
       return names;
     } catch (error) {
       if (error instanceof SteamError) return {};
@@ -135,46 +146,23 @@ export class SteamClient {
     }
   }
 
-  /** Public store details for up to 10 apps; each result succeeds or fails on its own. */
-  async getStoreDetails(appids: readonly number[]): Promise<StoreResult[]> {
-    const unique = [...new Set(appids)];
-    if (unique.length === 0 || unique.length > MAX_STORE_APPIDS) {
-      throw new RangeError(`between 1 and ${MAX_STORE_APPIDS} app IDs are required`);
-    }
-    if (!unique.every((id) => Number.isSafeInteger(id) && id > 0)) {
-      throw new RangeError("app IDs must be positive integers");
-    }
-    return Promise.all(unique.map((appid) => this.#storeDetails(appid)));
+  /** Public store details for a batch of apps, in one call; apps with no store page come back as not found. */
+  async getStoreDetails(appids: readonly number[], country: string): Promise<StoreResult[]> {
+    const unique = checkAppids(appids, MAX_STORE_APPIDS);
+    const url = new URL(STORE_ITEMS_URL);
+    url.search = new URLSearchParams({ input_json: storeDetailsRequest(unique, country) }).toString();
+    return this.#call("public_api", url, (body) => trimStoreDetails(body, unique));
   }
 
-  async #storeDetails(appid: number): Promise<StoreResult> {
-    const key = storeKey(appid);
-    const started = this.#now();
-    const cached = await this.#cache.get<CachedStore>(key);
-    if (cached) {
-      this.#observe({
-        upstream: "store",
-        outcome: "cache_hit",
-        status: null,
-        latencyMs: this.#now() - started,
-      });
-      return { appid, ...cached };
-    }
-
-    const url = new URL(APP_DETAILS_URL);
-    url.search = new URLSearchParams({
-      appids: String(appid),
-      l: "english",
-      filters: "basic,genres,categories,release_date",
-    }).toString();
-
+  /** Store tags for up to 100 apps, in one call. A bonus like the names, so a failure gives an empty map. */
+  async getTags(appids: readonly number[]): Promise<Map<number, number[]>> {
+    const unique = checkAppids(appids, MAX_TAG_APPIDS);
+    const url = new URL(STORE_ITEMS_URL);
+    url.search = new URLSearchParams({ input_json: tagsRequest(unique, DEFAULT_COUNTRY) }).toString();
     try {
-      const details = await this.#call("store", url, (body) => trimAppDetails(appid, body));
-      const entry: CachedStore = details ? { status: "ok", details } : { status: "not_found" };
-      this.#waitUntil(this.#cache.put(key, entry, details ? STORE_TTL_SECONDS : STORE_NOT_FOUND_TTL_SECONDS));
-      return { appid, ...entry };
+      return await this.#call("public_api", url, trimTags);
     } catch (error) {
-      if (error instanceof SteamError) return { appid, status: "error", error: error.code };
+      if (error instanceof SteamError) return new Map();
       throw error;
     }
   }
@@ -216,7 +204,7 @@ export class SteamClient {
 
     try {
       const result = parse(body);
-      report(result === null ? "not_found" : "ok", response.status);
+      report("ok", response.status);
       return result;
     } catch (error) {
       if (error instanceof SteamError) report(error.code, response.status);
@@ -227,12 +215,8 @@ export class SteamClient {
 
 function statusToCode(upstream: Upstream, status: number): SteamError["code"] {
   if (status === 429) return "rate_limited";
-  if (status === 401 || status === 403) {
-    // The store answers throttled IPs with 403; the Web API uses 401/403 for a bad key,
-    // and for a method that has stopped accepting calls without one.
-    if (upstream === "store") return "rate_limited";
-    return upstream === "steam_api" ? "key_rejected" : "bad_response";
-  }
+  // 401/403 means a bad key, or a keyless method that has stopped accepting calls without one.
+  if (status === 401 || status === 403) return upstream === "steam_api" ? "key_rejected" : "bad_response";
   if (status >= 500) return "steam_unavailable";
   return "bad_response";
 }

@@ -20,8 +20,9 @@ export const DROPPED_IDLE_DAYS = 180;
 export const RETURNED_MIN_PRIOR_SHARE = 0.75;
 export const RETURNED_MIN_PRIOR_MINUTES = 120;
 
-export const LIST_DEFAULT_LIMIT = 50;
-export const LIST_MAX_LIMIT = 200;
+export const LIST_DEFAULT_LIMIT = 100;
+/** Most libraries in one page. Claude Code cuts off answers over 25,000 tokens by default; 1,000 rows are about 45 KB. */
+export const LIST_MAX_LIMIT = 1_000;
 
 const DAY_SECONDS = 86_400;
 
@@ -154,17 +155,33 @@ export type Sort = (typeof SORTS)[number];
 
 export interface ListQuery {
   sort: Sort;
+  /** Part of a name, in any case. */
+  search?: string | undefined;
   minHours?: number | undefined;
+  maxHours?: number | undefined;
   /** YYYY-MM-DD */
   playedSince?: string | undefined;
   limit: number;
   cursor?: string | undefined;
 }
 
+/** Rows are arrays in this order: naming every field on every row more than doubles the size. */
+export const LIST_COLUMNS = ["appid", "name", "hours_total", "last_played", "hours_2weeks"] as const;
+/** `hours_2weeks` is left off when it is zero, as it is for nearly every row. */
+export type ListRow = [number, string, number, string | null, number?];
+
+const listRow = (row: GameRow): ListRow => {
+  const { appid, name, hours_total, last_played, hours_2weeks } = view(row);
+  return hours_2weeks > 0
+    ? [appid, name, hours_total, last_played, hours_2weeks]
+    : [appid, name, hours_total, last_played];
+};
+
 export interface GameList {
   as_of: string;
   total_matching: number;
-  games: GameView[];
+  columns: typeof LIST_COLUMNS;
+  games: ListRow[];
   next_cursor: string | null;
 }
 
@@ -179,17 +196,23 @@ const SORTERS: Record<Sort, Better> = {
 
 /** Ties a cursor to the query that made it, so it cannot be replayed against another. */
 const queryKey = (query: ListQuery): string =>
-  [query.sort, query.minHours ?? "", query.playedSince ?? "", query.limit].join("|");
+  JSON.stringify([query.sort, query.search, query.minHours, query.maxHours, query.playedSince, query.limit]);
 
 export function listGames(library: OwnedLibrary, query: ListQuery): GameList {
   const offset = query.cursor ? decodeCursor(query.cursor, queryKey(query)) : 0;
   const minMinutes = query.minHours === undefined ? 0 : query.minHours * 60;
   const since = query.playedSince === undefined ? 0 : Date.parse(`${query.playedSince}T00:00:00Z`) / 1000;
 
-  const matching =
-    minMinutes > 0 || since > 0
-      ? library.games.filter((row) => row[MINUTES_TOTAL] >= minMinutes && row[LAST_PLAYED] >= since)
-      : library.games;
+  const maxMinutes = query.maxHours === undefined ? Number.POSITIVE_INFINITY : query.maxHours * 60;
+  const search = query.search?.trim().toLowerCase() ?? "";
+
+  const matching = library.games.filter(
+    (row) =>
+      row[MINUTES_TOTAL] >= minMinutes &&
+      row[MINUTES_TOTAL] <= maxMinutes &&
+      row[LAST_PLAYED] >= since &&
+      (search === "" || row[NAME].toLowerCase().includes(search)),
+  );
   const sorted = matching.toSorted(SORTERS[query.sort]);
   const page = sorted.slice(offset, offset + query.limit);
   const end = offset + page.length;
@@ -197,7 +220,8 @@ export function listGames(library: OwnedLibrary, query: ListQuery): GameList {
   return {
     as_of: new Date(library.fetchedAt).toISOString(),
     total_matching: sorted.length,
-    games: page.map(view),
+    columns: LIST_COLUMNS,
+    games: page.map(listRow),
     next_cursor: end < sorted.length ? encodeCursor(end, queryKey(query)) : null,
   };
 }

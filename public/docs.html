@@ -79,14 +79,16 @@
             Counts (owned, played, never launched), total hours, and up to 15 games in each of five lists:
             most played; played in the last 2 weeks; returned to (played in the last 2 weeks, with at least
             75% of its hours from before then); tried and dropped (under 2 hours and not played for 180 days);
-            and never launched.
+            and never launched. Also a taste profile: up to 15 tags that stand out in what you play compared
+            with Steam as a whole, for all time and for the last 12 months.
           </td>
         </tr>
         <tr>
           <td><code>list_my_games</code></td>
           <td>
-            One row per game: name, total hours, hours in the last 2 weeks and last-played date. Sort by
-            recent, most played, least played or name; filter by hours or date; up to 200 rows per page.
+            One row per game: name, total hours, last-played date and hours in the last 2 weeks. Search by
+            name; sort by recent, most played, least played or name; filter by hours or date; up to 1,000 rows
+            per page.
           </td>
         </tr>
         <tr>
@@ -100,8 +102,9 @@
         <tr>
           <td><code>get_store_details</code></td>
           <td>
-            Public store details for up to 10 games: genres, categories, release date, short description and
-            store link. No personal data.
+            For up to 25 games: whether you own it and your hours in it, then public store details such as
+            player tags, single-player or co-op, developers, release date, reviews, price and short
+            description.
           </td>
         </tr>
       </tbody>
@@ -111,8 +114,8 @@
     <ul>
       <li>Play history can be up to 15 minutes old: Steam's answer is cached for that long.</li>
       <li>
-        Your wishlist is read fresh each time. Prices are in US dollars unless Claude knows your country, so
-        mention it if you see the wrong currency.
+        Your wishlist and store details are read fresh each time. Prices are in US dollars unless Claude knows
+        your country, so mention it if you see the wrong currency.
       </li>
       <li>Each connection can make 30 tool calls a minute. Claude is told to wait if it goes over.</li>
       <li>

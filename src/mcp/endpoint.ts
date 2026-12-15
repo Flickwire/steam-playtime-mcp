@@ -66,7 +66,8 @@ async function serve(
       return steam.getWishlist(await steamIdFor(env.DB, userId), query);
     },
     getTagNames: () => steam.getTagNames(),
-    getStoreDetails: (appids) => steam.getStoreDetails(appids),
+    getStoreDetails: (appids, country) => steam.getStoreDetails(appids, country),
+    getTags: (appids) => steam.getTags(appids),
     allowCall: async () => (await env.GRANT_LIMITER.limit({ key: grant })).success,
     record: telemetry.tool,
     now: Date.now,

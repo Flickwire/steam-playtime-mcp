@@ -16,7 +16,6 @@ export type AlertCode =
   | "steam_key_rejected"
   | "steam_api_failures"
   | "public_api_failures"
-  | "store_throttled"
   | "sign_in_failures"
   | "daily_volume"
   | "error_log_full";
@@ -24,7 +23,6 @@ export type AlertCode =
 export const THRESHOLDS = {
   steamApiFailureRate: 0.05,
   publicApiFailureRate: 0.05,
-  storeThrottleRate: 0.05,
   signInFailureRate: 0.1,
   dailyVolume: 70_000,
   /** Rates are only judged once there is enough traffic to mean anything. */
@@ -64,12 +62,6 @@ export function evaluateThresholds(counts: Counts, errorLogRows: number): AlertC
   );
   if (publicCalls >= THRESHOLDS.minSample && publicFailures / publicCalls > THRESHOLDS.publicApiFailureRate) {
     alerts.push("public_api_failures");
-  }
-
-  const storeCalls = sumWhere(counts, "upstream/store/", uncached);
-  const storeThrottled = counts["upstream/store/rate_limited"] ?? 0;
-  if (storeCalls >= THRESHOLDS.minSample && storeThrottled / storeCalls > THRESHOLDS.storeThrottleRate) {
-    alerts.push("store_throttled");
   }
 
   const signIns = sumWhere(counts, "sign_in/steam_openid/");

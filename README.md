@@ -4,7 +4,19 @@ A read-only [MCP](https://modelcontextprotocol.io) connector that gives Claude y
 history (what you own, how long you've played each game, and how recently) so it can recommend
 games you'll actually enjoy.
 
-> **Status:** in development (milestone 5 of 7: public pages). Not yet deployed.
+> **Status:** live at [playlog.blueskye.co.uk](https://playlog.blueskye.co.uk). Add it to Claude as a
+> custom connector.
+
+## Use it
+
+1. In [Steam's privacy settings](https://steamcommunity.com/my/edit/settings), set **My profile** and
+   **Game details** to Public, and untick **Always keep my total playtime private**.
+2. In Claude's connector settings, add a custom connector with the URL
+   `https://playlog.blueskye.co.uk/mcp`, then sign in through Steam and approve access.
+3. Ask something like "Look at my Steam history and suggest three games I'd enjoy next."
+
+The [docs page](https://playlog.blueskye.co.uk/docs) covers limits and troubleshooting. To delete your
+data at any time, use [Forget me](https://playlog.blueskye.co.uk/forget).
 
 ## What it reads
 
@@ -17,8 +29,7 @@ Only the signed-in user's own data, via Steam's official Web API:
 | Last played date                                  | same                           |
 
 Plus public store details (genres, categories, release date) for games Claude asks about. Nothing
-else: no friends, achievements, wishlist, inventory or profile details. Your Steam **Game details**
-privacy setting must be Public.
+else: no friends, achievements, wishlist, inventory or profile details.
 
 ## Tools
 
@@ -103,6 +114,9 @@ migration. CI fails if either is out of date.
 4. The browser returns to `authorize`, which shows `/consent`. Approving issues a code; Claude
    exchanges it for a one-hour, audience-bound JWT and a rotating refresh token.
 
+Tests run this flow with the client metadata of both Claude (hosted callback) and Claude Code
+(loopback redirect on any port).
+
 | Token              | Lifetime                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | Access token (JWT) | 1 hour                                                                                            |
@@ -158,9 +172,9 @@ the first request. On the same 2-core VM (start-up split estimated from a per-st
 | Later auth requests                                                           | under 1 ms |
 
 The first request on a fresh isolate is still over the free plan's 10 ms, so on Workers Free it may fail
-with error 1102 and succeed on retry. Cloudflare routes nearly all requests to warm isolates, but this
-is the main argument for Workers Paid at launch. The minified bundle is 1.7 MB (433 KB gzipped)
-with the MCP SDK.
+with error 1102 and succeed on retry. Playlog runs on Workers Free for now, since Cloudflare routes
+nearly all requests to warm isolates; this is the main argument for moving to Workers Paid. The
+minified bundle is 1.7 MB (435 KB gzipped) with the MCP SDK.
 
 ## Monitoring
 
@@ -194,7 +208,8 @@ There is no admin endpoint, so reviewing adds no attack surface.
 
 ## Deployment
 
-Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. One-time setup:
+Pushing a `v*` tag runs the full check, applies D1 migrations and deploys. `/health` reports the
+version that is live. One-time setup:
 
 1. The D1 database `playlog` exists (Western Europe) and its ID is in `wrangler.jsonc`. The deploy
    workflow applies `migrations/` before each deploy.
